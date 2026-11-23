@@ -1,0 +1,4 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Permissions are declared by the host app; this library only owns the
+         MethodChannel handlers and asks for the ones the host has declared. -->
+</manifest>

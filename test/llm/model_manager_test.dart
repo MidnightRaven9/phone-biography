@@ -153,10 +153,32 @@ void main() {
     await artifact.create(recursive: true);
     await artifact.writeAsString('stale model');
 
+    final sentinel = Object();
+    InstalledModelCache.value = sentinel;
+    expect(InstalledModelCache.value, same(sentinel));
+
     await manager.deleteModel();
 
     expect(artifact.existsSync(), isFalse);
+    expect(InstalledModelCache.value, isNull);
     await manager.deleteModel();
     expect(artifact.existsSync(), isFalse);
+    expect(InstalledModelCache.value, isNull);
+  });
+
+  test('deleteModel invalidates the process-wide installed-model cache', () async {
+    final manager = ModelManager(
+      client: FakeDownloadClient(),
+      isWifi: () => true,
+      sha256: validDigest,
+      isSupported: () => true,
+    );
+    final cached = Object();
+    InstalledModelCache.value = cached;
+
+    await manager.deleteModel();
+
+    expect(InstalledModelCache.value, isNot(same(cached)));
+    expect(InstalledModelCache.value, isNull);
   });
 }

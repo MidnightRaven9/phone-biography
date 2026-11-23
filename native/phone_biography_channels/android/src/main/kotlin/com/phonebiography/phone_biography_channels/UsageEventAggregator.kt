@@ -1,4 +1,4 @@
-package com.phonebiography.phone_biography
+package com.phonebiography.phone_biography_channels
 
 /** A coarse, in-memory usage event: hour of day, sequence order and kind. */
 interface UsageEvent {

@@ -1,4 +1,4 @@
-package com.phonebiography.phone_biography
+package com.phonebiography.phone_biography_channels
 
 import android.Manifest
 import android.app.Activity
@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
@@ -21,10 +20,15 @@ import io.flutter.plugin.common.MethodChannel
  * notification whose tap reopens MainActivity. There is no foreground service,
  * no all-day/persistent notification, and no error notification for skipped
  * nights — [showStoryNotification] is called only after a story was archived.
+ *
+ * The channel is registered by [PhoneBiographyChannelsPlugin] on every engine;
+ * the Activity is supplied through [activityProvider] only when the main engine
+ * is ActivityAware. A background engine simply has no Activity and never asks
+ * for permission.
  */
 class NotificationHelper(
     private val context: Context,
-    private val activity: Activity? = context as? Activity,
+    private val activityProvider: () -> Activity? = { null },
 ) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.phonebiography/notifications"
@@ -36,13 +40,6 @@ class NotificationHelper(
         private const val METHOD_REQUEST_PERMISSION = "requestPermission"
         private const val ARG_TITLE = "title"
         private const val ARG_BODY = "body"
-
-        fun register(engine: FlutterEngine, activity: Activity) {
-            MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME)
-                .setMethodCallHandler(
-                    NotificationHelper(activity.applicationContext, activity),
-                )
-        }
     }
 
     private val appContext: Context = context.applicationContext
@@ -65,14 +62,14 @@ class NotificationHelper(
 
     /** Asks for POST_NOTIFICATIONS once, after onboarding consent is answered. */
     fun requestPermission() {
-        val currentActivity = activity ?: return
+        val activity = activityProvider() ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-        if (currentActivity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+        if (activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
             PackageManager.PERMISSION_GRANTED
         ) {
             return
         }
-        currentActivity.requestPermissions(
+        activity.requestPermissions(
             arrayOf(Manifest.permission.POST_NOTIFICATIONS),
             REQUEST_CODE_NOTIFICATIONS,
         )
@@ -115,11 +112,15 @@ class NotificationHelper(
     }
 
     private fun openAppIntent(): PendingIntent {
-        val intent = Intent(appContext, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP
-        }
+        // Resolve the launcher Activity at runtime: the plugin module must not
+        // depend on the host app's MainActivity class (it also runs in the
+        // headless WorkManager engine, where no Activity exists).
+        val intent = appContext.packageManager
+            .getLaunchIntentForPackage(appContext.packageName)
+            ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(appContext.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(
             appContext,
             0,

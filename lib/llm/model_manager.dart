@@ -6,6 +6,23 @@ import 'package:path_provider/path_provider.dart';
 
 import '../config/model_config.dart';
 
+/// Process-wide handle to the installed-model future.
+///
+/// Lives in the lower layer so [ModelManager.deleteModel] can invalidate it
+/// without importing the engine. Typed as [Object?] deliberately: tests can
+/// prove invalidation with a sentinel without constructing a native
+/// `InferenceModel`.
+class InstalledModelCache {
+  const InstalledModelCache._();
+
+  /// Public so tests can prove invalidation with a plain sentinel object.
+  static Object? value;
+
+  /// Called after the artifact is deleted so no in-process engine can keep
+  /// using weights that no longer exist on disk.
+  static void invalidate() => value = null;
+}
+
 /// Observable state of the on-device model artifact.
 enum ModelStatus { unsupported, notDownloaded, downloading, ready, error }
 
@@ -196,11 +213,16 @@ class ModelManager {
   }
 
   /// Removes the artifact and any leftover partial download.
+  ///
+  /// Also invalidates the process-wide engine cache: without this, a later
+  /// generation in the same process could reuse already-installed weights
+  /// after the on-disk artifact was deleted.
   Future<void> deleteModel() async {
     final artifact = await _artifactFile();
     if (artifact.existsSync()) await artifact.delete();
     final partial = File('${artifact.path}.part');
     if (partial.existsSync()) await partial.delete();
+    InstalledModelCache.invalidate();
   }
 
   /// Path of the verified artifact, or `null` when it has not been installed.

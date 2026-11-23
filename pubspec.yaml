@@ -48,6 +48,10 @@ dependencies:
   # application-owned directory for the downloaded artifact.
   crypto: ^3.0.8
   path_provider: ^2.1.6
+  # Local Android plugin: registers our two MethodChannels on every Flutter
+  # engine, including WorkManager's headless background engine.
+  phone_biography_channels:
+    path: native/phone_biography_channels
 
 dev_dependencies:
   flutter_test:

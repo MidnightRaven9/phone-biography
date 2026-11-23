@@ -1,12 +1,11 @@
 package com.phonebiography.phone_biography
 
 import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
 
-class MainActivity : FlutterActivity() {
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        FactCollectorPlugin.register(flutterEngine, this)
-        NotificationHelper.register(flutterEngine, this)
-    }
-}
+/**
+ * The app's channels are registered by `PhoneBiographyChannelsPlugin` through
+ * `GeneratedPluginRegistrant`, which FlutterActivity calls automatically. This
+ * also covers WorkManager's headless engine — manual registration here would
+ * create duplicate handlers on the main engine only.
+ */
+class MainActivity : FlutterActivity()

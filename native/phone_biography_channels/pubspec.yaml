@@ -1,0 +1,19 @@
+name: phone_biography_channels
+description: >-
+  Local Android plugin that registers the app's MethodChannels on every Flutter
+  engine, including WorkManager's headless background engine.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    androidPackage: com.phonebiography.phone_biography_channels
+    pluginClass: PhoneBiographyChannelsPlugin

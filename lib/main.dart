@@ -23,7 +23,9 @@ import 'ui/onboarding_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/story_page.dart';
 
-const String _notificationsChannelName = 'com.phonebiography/notifications';
+/// Channel name shared with the Android plugin. The pairing is guarded by a
+/// test that reads both the Dart constant and the Kotlin registration source.
+const String notificationsChannelName = 'com.phonebiography/notifications';
 
 void main() {
   runApp(const PhoneBiographyApp());
@@ -42,7 +44,7 @@ class _MethodChannelStoryNotifier implements StoryNotifier {
   const _MethodChannelStoryNotifier();
 
   static const MethodChannel _channel =
-      MethodChannel(_notificationsChannelName);
+      MethodChannel(notificationsChannelName);
 
   @override
   Future<void> requestPermission() =>
@@ -82,15 +84,19 @@ class _HttpDownloadClient implements DownloadClient {
 /// One generation attempt, shared by the scheduler, manual retry and the
 /// background isolate. Every decision uses the device-local clock, and the
 /// archive idempotency key is always the day key returned by the facts source.
-Future<void> _generateStoryOnce({
+///
+/// Public so the whole gate/skip/notify sequence can be tested with seams;
+/// [clock] is injectable only to make time-dependent gate tests deterministic.
+Future<void> generateStoryOnce({
   required FactRepository repository,
   required StoryArchive archive,
   required SettingsStore settings,
   required StoryGenerator generator,
   required Future<Map<String, dynamic>> Function() deviceState,
   required StoryNotifier notifier,
+  DateTime Function()? clock,
 }) async {
-  final now = DateTime.now();
+  final now = (clock ?? DateTime.now)();
   final facts = await repository.collectForDate(now);
   final dayKey = facts.dayKey;
   final alreadyGenerated = await archive.forDay(dayKey) != null;
@@ -120,8 +126,10 @@ Future<void> _generateStoryOnce({
       'Your story is ready',
       '${story.title} - open Phone Biography to read it.',
     );
-  } catch (_) {
-    // A notification failure must not undo an already archived story.
+  } catch (error, stack) {
+    // Lightweight diagnostic only: a notification failure must not undo an
+    // already archived story, and no user-facing error notification is sent.
+    debugPrint('PhoneBiography: story notification failed: $error\n$stack');
   }
 }
 
@@ -130,7 +138,8 @@ Future<void> _generateStoryOnce({
 /// A headless engine has no main-isolate state, so dependencies are rebuilt
 /// here and Flutter plugins are registered before any channel call. This job
 /// only saves a story; card rendering, gal and share_plus stay on the main
-/// isolate. See the report for the device-only background-channel limitation.
+/// isolate. The two app-local channels come from `PhoneBiographyChannelsPlugin`,
+/// which the generated registrant attaches to every engine, including this one.
 @pragma('vm:entry-point')
 void _nightlyCallbackDispatcher() {
   DartPluginRegistrant.ensureInitialized();
@@ -144,7 +153,7 @@ void _nightlyCallbackDispatcher() {
         isWifi: () => state['isWifi'] == true,
         sha256: ModelConfig.modelSha256,
       );
-      await _generateStoryOnce(
+      await generateStoryOnce(
         repository: FactRepository(source),
         archive: StoryArchive(prefs),
         settings: SettingsStore(prefs),
@@ -155,7 +164,10 @@ void _nightlyCallbackDispatcher() {
       // "Not due" and "skipped quietly" are both successful checks; the
       // periodic interval supplies the next attempt inside the window.
       return true;
-    } catch (_) {
+    } catch (error, stack) {
+      // WorkManager only sees a bool. Leave a diagnostic in the log so a real
+      // cold-engine or inference failure is observable without an error notice.
+      debugPrint('PhoneBiography: nightly generation failed: $error\n$stack');
       return false;
     }
   });
@@ -323,7 +335,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       return;
     }
     try {
-      await _generateStoryOnce(
+      await generateStoryOnce(
         repository: repository,
         archive: archive,
         settings: settings,

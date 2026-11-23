@@ -1,4 +1,4 @@
-package com.phonebiography.phone_biography
+package com.phonebiography.phone_biography_channels
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

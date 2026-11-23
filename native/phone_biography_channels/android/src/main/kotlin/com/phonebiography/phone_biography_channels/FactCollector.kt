@@ -1,4 +1,4 @@
-package com.phonebiography.phone_biography
+package com.phonebiography.phone_biography_channels
 
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
@@ -9,18 +9,17 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.Sensor
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.provider.Settings
-import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.time.LocalDate
@@ -36,8 +35,11 @@ import java.util.concurrent.TimeUnit
  *
  * Timed usage events are only ever held in a local list while the result map is
  * built; they are cleared immediately and never written to storage.
+ *
+ * The channel itself is registered by [PhoneBiographyChannelsPlugin] on every
+ * engine, so this class is only the handler.
  */
-class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCallHandler {
+class FactCollector(private val context: Context) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.phonebiography/facts"
         private const val ARG_DAY_KEY = "dayKey"
@@ -46,11 +48,6 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
         private const val METHOD_OPEN_USAGE_SETTINGS = "openUsageSettings"
         private const val METHOD_DEVICE_STATE = "deviceState"
         private const val MINUTES_PER_DAY = 24 * 60
-
-        fun register(engine: FlutterEngine, context: Context) {
-            MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME)
-                .setMethodCallHandler(FactCollectorPlugin(context.applicationContext))
-        }
     }
 
     private val worker = Executors.newSingleThreadExecutor { runnable ->
@@ -89,6 +86,11 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
                 result.error("FACT_COLLECTION_FAILED", error.message, null)
             }
         }
+    }
+
+    /** Releases the collector thread when the engine is torn down. */
+    fun dispose() {
+        worker.shutdown()
     }
 
     /** Builds the exact JSON shape consumed by `DayFacts.fromJson`. */
@@ -192,11 +194,11 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
     /**
      * Live device signals for the nightly gate and the Wi-Fi-only download.
      *
-     * No new permission is required: charging comes from the same sticky battery
-     * broadcast used for facts, idle from PowerManager, and Wi-Fi from the
-     * active network's transport (ACCESS_NETWORK_STATE is implied by the
-     * connectivity APIs on this API level). All three are sampled at call time
-     * and never persisted.
+     * Charging comes from the same sticky battery broadcast used for facts,
+     * idle from PowerManager, and Wi-Fi from the active network's transport.
+     * ACCESS_NETWORK_STATE is declared by the host app (M1) because reading the
+     * active network requires it. All three values are sampled at call time and
+     * never persisted.
      */
     fun deviceState(): Map<String, Any?> {
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))

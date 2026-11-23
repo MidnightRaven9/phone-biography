@@ -3,6 +3,9 @@
          template declares this only in the debug/profile manifests, so release
          builds need it here explicitly. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Required to read the active network's transport in deviceState() so the
+         nightly gate and the model download can tell Wi-Fi from cellular. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Coarse usage stats are read only while the app is open, after the user
          grants usage access in system settings. No timed events are stored. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>

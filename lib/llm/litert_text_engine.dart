@@ -35,11 +35,20 @@ class LiteRTTextEngine implements TextEngine {
   /// several generators share this engine (or a later one is constructed).
   static Future<void>? _registration;
 
-  /// Loaded model weights are cached by the core; this static future also
+  /// Loaded model weights are cached by the core; this process-wide future also
   /// prevents re-installing the ~498 MB artifact on every nightly call or on a
-  /// newly constructed engine. Engine registration and model installation are
-  /// process-wide, so the cache must be too.
-  static Future<InferenceModel>? _model;
+  /// newly constructed engine.
+  ///
+  /// The value is stored in [InstalledModelCache] (the lower layer) so that
+  /// `ModelManager.deleteModel()` can invalidate it after deleting the artifact
+  /// without importing this engine.
+  static Future<InferenceModel>? get _model {
+    final cached = InstalledModelCache.value;
+    return cached is Future<InferenceModel>? ? cached : null;
+  }
+
+  static set _model(Future<InferenceModel>? value) =>
+      InstalledModelCache.value = value;
 
   static Future<void> _registerEngineOnce() {
     final pending = _registration;
