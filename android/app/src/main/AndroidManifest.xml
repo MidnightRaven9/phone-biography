@@ -3,6 +3,9 @@
          template declares this only in the debug/profile manifests, so release
          builds need it here explicitly. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Coarse usage stats are read only while the app is open, after the user
+         grants usage access in system settings. No timed events are stored. -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
     <!-- Stories, tone, and consent live in SharedPreferences on the device.
          Disable Auto Backup so personal data cannot leave the device (spec
          non-goal: no cloud sync or upload of personal data). -->
