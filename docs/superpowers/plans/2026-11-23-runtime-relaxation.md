@@ -223,13 +223,4 @@ Expected: `Success` on `emulator-5554`. Do not merge or push.
 
 - [ ] **Step 2: Record the work**
 
-Append the four task outcomes, ruling (why app-side gates were relaxed instead of an exact alarm/FGS), fresh analyze/test/build evidence, and residual device-only checks to the SDD ledger files.
-
-- [ ] **Step 3: Commit the docs**
-
-The design and plan files are tracked; commit them with the ledger update if they are still untracked:
-
-```bash
-git add docs/superpowers/specs/2026-11-23-runtime-relaxation-design.md docs/superpowers/plans/2026-11-23-runtime-relaxation.md
-git commit -m "docs: record runtime relaxation design and plan"
-```
+The design and plan are already committed as `de95438`. Append the four task outcomes, the ruling (why app-side gates were relaxed instead of an exact alarm/FGS), fresh analyze/test/build evidence, and residual device-only checks to the SDD ledger files. Do not merge or push.
