@@ -1,5 +1,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required for the one-time, consented model artifact download. Flutter's
+         template declares this only in the debug/profile manifests, so release
+         builds need it here explicitly. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Stories, tone, and consent live in SharedPreferences on the device.
+         Disable Auto Backup so personal data cannot leave the device (spec
+         non-goal: no cloud sync or upload of personal data). -->
     <application
+        android:allowBackup="false"
         android:label="phone_biography"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
