@@ -194,13 +194,13 @@ void main() {
           onDeleteModel: () async {
             deletes++;
           },
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('2026-11-23'), findsOneWidget);
-    expect(find.text('2026-11-24'), findsOneWidget);
     expect(find.text('Model download consent'), findsOneWidget);
 
     await tester.tap(find.text('funny'));
@@ -214,6 +214,13 @@ void main() {
     await tester.tap(find.text('Delete model'));
     await tester.pumpAndSettle();
     expect(deletes, 1);
+
+    // The new usage-access section pushes the archive below the fold; scroll
+    // each entry into view before asserting it is listed.
+    await tester.scrollUntilVisible(find.text('2026-11-23'), 200);
+    expect(find.text('2026-11-23'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('2026-11-24'), 200);
+    expect(find.text('2026-11-24'), findsOneWidget);
   });
 }
 

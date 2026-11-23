@@ -505,13 +505,21 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final settings = _settings;
     final archive = _archive;
     final modelManager = _modelManager;
-    if (settings == null || archive == null || modelManager == null) return;
+    final factSource = _factSource;
+    if (settings == null ||
+        archive == null ||
+        modelManager == null ||
+        factSource == null) {
+      return;
+    }
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => SettingsPage(
           settings: settings,
           archive: archive,
           onDeleteModel: modelManager.deleteModel,
+          hasUsageAccess: factSource.hasUsageAccess,
+          openUsageSettings: factSource.openUsageSettings,
         ),
       ),
     );
@@ -519,7 +527,14 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(title: 'Phone Biography', home: _buildHome(context));
+    // The Builder puts _buildHome's context inside MaterialApp, below its
+    // Navigator. Passing the PhoneBiographyApp context instead makes the gear
+    // tap throw "Navigator operation requested with a context that does not
+    // include a Navigator" instead of opening Settings.
+    return MaterialApp(
+      title: 'Phone Biography',
+      home: Builder(builder: _buildHome),
+    );
   }
 
   Widget _buildHome(BuildContext context) {

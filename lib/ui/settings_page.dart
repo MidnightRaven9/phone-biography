@@ -12,6 +12,8 @@ class SettingsPage extends StatefulWidget {
     required this.settings,
     required this.archive,
     required this.onDeleteModel,
+    required this.hasUsageAccess,
+    required this.openUsageSettings,
     super.key,
   });
 
@@ -22,22 +24,43 @@ class SettingsPage extends StatefulWidget {
   /// `ModelManager.deleteModel`; tests inject a counter.
   final Future<void> Function() onDeleteModel;
 
+  /// Usage-access status is sampled fresh because the system screen may have
+  /// been left open when the owner returns to the app.
+  final Future<bool> Function() hasUsageAccess;
+  final Future<void> Function() openUsageSettings;
+
   @override
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage>
+    with WidgetsBindingObserver {
   late Tone _tone;
   bool _consent = false;
+  bool _usageAccess = false;
   bool _busy = false;
   List<Story> _stories = const <Story>[];
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tone = SettingsStore.defaultTone;
     _load();
     _loadArchive();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The system usage-access screen lives outside this app, so returning to
+    // the Settings page is the moment to re-read the grant.
+    if (state == AppLifecycleState.resumed && mounted) _loadUsageAccess();
   }
 
   Future<void> _load() async {
@@ -48,6 +71,24 @@ class _SettingsPageState extends State<SettingsPage> {
       _tone = tone;
       _consent = consent;
     });
+    await _loadUsageAccess();
+  }
+
+  Future<void> _loadUsageAccess() async {
+    final granted = await widget.hasUsageAccess();
+    if (!mounted) return;
+    setState(() => _usageAccess = granted);
+  }
+
+  Future<void> _openUsageSettings() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.openUsageSettings();
+      await _loadUsageAccess();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _loadArchive() async {
@@ -86,6 +127,23 @@ class _SettingsPageState extends State<SettingsPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
+            const Text(
+              'Usage access',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _usageAccess
+                  ? 'On. Screen pickups can add detail to your stories.'
+                  : 'Off. Stories still work with the remaining facts.',
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openUsageSettings,
+              icon: const Icon(Icons.settings_outlined),
+              label: const Text('Open usage settings'),
+            ),
+            const Divider(height: 32),
             const Text(
               'Voice',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
