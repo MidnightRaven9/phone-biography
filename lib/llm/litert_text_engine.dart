@@ -1,8 +1,7 @@
 import 'dart:async' show TimeoutException;
 
-// flutter_edge_ai is required by flutter_edge_ai_litertlm and resolved as a
-// transitive dependency; it is imported only to drive that engine's core API.
-// ignore: depend_on_referenced_packages
+// flutter_edge_ai is a direct dependency (see pubspec.yaml) because this engine
+// drives its core API directly.
 import 'package:flutter_edge_ai/flutter_edge_ai.dart'
     show
         FlutterEdgeAi,
@@ -36,9 +35,11 @@ class LiteRTTextEngine implements TextEngine {
   /// several generators share this engine (or a later one is constructed).
   static Future<void>? _registration;
 
-  /// Loaded model weights are cached by the core; this future also prevents
-  /// re-installing the artifact on every nightly call.
-  Future<InferenceModel>? _model;
+  /// Loaded model weights are cached by the core; this static future also
+  /// prevents re-installing the ~498 MB artifact on every nightly call or on a
+  /// newly constructed engine. Engine registration and model installation are
+  /// process-wide, so the cache must be too.
+  static Future<InferenceModel>? _model;
 
   static Future<void> _registerEngineOnce() {
     final pending = _registration;

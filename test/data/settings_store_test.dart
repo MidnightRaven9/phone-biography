@@ -45,6 +45,23 @@ void main() {
     expect(prefs.getBool(SettingsStore.modelConsentKey), isTrue);
   });
 
+  test('onboarding completion is a separate gate from consent', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final store = SettingsStore(prefs);
+
+    expect(await store.loadOnboardingComplete(), isFalse);
+    expect(await store.isOnboarded, isFalse);
+
+    await store.saveModelConsent(true);
+    // Consent alone never counts as finished onboarding.
+    expect(await store.isOnboarded, isFalse);
+
+    await store.saveOnboardingComplete(true);
+    expect(await store.loadOnboardingComplete(), isTrue);
+    expect(await store.isOnboarded, isTrue);
+  });
+
   test('a fresh store reads values written by another store instance', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

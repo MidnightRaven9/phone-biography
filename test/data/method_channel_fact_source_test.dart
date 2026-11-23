@@ -77,4 +77,24 @@ void main() {
       'openUsageSettings',
     ]);
   });
+
+  test('deviceState casts the native map into Dart booleans', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return <Object?, Object?>{
+        'isCharging': true,
+        'isIdle': false,
+        'isWifi': true,
+      };
+    });
+    final source = MethodChannelFactSource();
+
+    final state = await source.deviceState();
+
+    expect(state['isCharging'], isTrue);
+    expect(state['isIdle'], isFalse);
+    expect(state['isWifi'], isTrue);
+    expect(calls.single.method, 'deviceState');
+  });
 }

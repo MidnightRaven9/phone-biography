@@ -73,6 +73,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
+  /// Persists the completion flag before handing control back to the shell.
+  ///
+  /// Task 12 gates both routing and the one-time model download on
+  /// `onboardingComplete && consentAnswered`, so pressing Continue is what
+  /// makes the app leave onboarding — answering the consent chip alone is not.
+  Future<void> _finish() async {
+    setState(() => _busy = true);
+    try {
+      await widget.settings.saveOnboardingComplete(true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    widget.onFinished();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -146,7 +161,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: !_consentAnswered || _busy ? null : widget.onFinished,
+                onPressed: !_consentAnswered || _busy ? null : _finish,
                 icon: const Icon(Icons.arrow_forward),
                 label: const Text('Continue'),
               ),

@@ -87,6 +87,8 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(finished, 1);
+    expect(await store.loadOnboardingComplete(), isTrue);
+    expect(await store.isOnboarded, isTrue);
   });
 
   testWidgets('onboarding tone selector persists the chosen voice',

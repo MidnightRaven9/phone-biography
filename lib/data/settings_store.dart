@@ -16,11 +16,21 @@ class SettingsStore {
   /// SharedPreferences key holding the explicit model-download answer.
   static const String modelConsentKey = 'modelConsent';
 
+  /// SharedPreferences key marking that onboarding was finished.
+  ///
+  /// A recorded consent answer alone is not enough: the user may answer the
+  /// consent chip and leave the page without pressing Continue. Routing and
+  /// the one-time model download both require this flag as well.
+  static const String onboardingCompleteKey = 'onboardingComplete';
+
   /// Voice used when no tone has been chosen yet.
   static const Tone defaultTone = Tone.honest;
 
   /// Consent is opt-in: an unanswered prompt means "not allowed".
   static const bool defaultModelConsent = false;
+
+  /// A fresh install has not completed onboarding yet.
+  static const bool defaultOnboardingComplete = false;
 
   final SharedPreferences prefs;
 
@@ -47,4 +57,17 @@ class SettingsStore {
   /// must not be re-asked on every launch, while a missing key means the
   /// onboarding gate is still open.
   bool get hasModelConsentAnswer => prefs.containsKey(modelConsentKey);
+
+  Future<bool> loadOnboardingComplete() async =>
+      prefs.getBool(onboardingCompleteKey) ?? defaultOnboardingComplete;
+
+  Future<void> saveOnboardingComplete(bool complete) =>
+      prefs.setBool(onboardingCompleteKey, complete);
+
+  /// The full gate used by routing and the one-time download.
+  ///
+  /// Both flags must be present: consent without pressing Continue must never
+  /// be treated as a finished onboarding.
+  Future<bool> get isOnboarded async =>
+      await loadOnboardingComplete() && hasModelConsentAnswer;
 }

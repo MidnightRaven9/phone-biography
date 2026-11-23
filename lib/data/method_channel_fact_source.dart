@@ -34,4 +34,14 @@ class MethodChannelFactSource implements FactSource {
   Future<void> openUsageSettings() {
     return _channel.invokeMethod<void>('openUsageSettings');
   }
+
+  /// Samples charging, idle and Wi-Fi state from the native channel.
+  ///
+  /// Additive seam used by the nightly gate and the Wi-Fi-only model download.
+  /// The cast mirrors [collect] because Android method channels deliver a
+  /// `Map<Object?, Object?>` across the bridge.
+  Future<Map<String, dynamic>> deviceState() async {
+    final Object? response = await _channel.invokeMethod<Object?>('deviceState');
+    return (response as Map<Object?, Object?>).cast<String, dynamic>();
+  }
 }

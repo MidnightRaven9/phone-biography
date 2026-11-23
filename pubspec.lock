@@ -183,7 +183,7 @@ packages:
     source: sdk
     version: "0.0.0"
   flutter_edge_ai:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: flutter_edge_ai
       sha256: "860a5721c90fa5d2fb1edb23924cef94d4e7fbff21d22e24e10ece3a60f0706e"
@@ -246,7 +246,7 @@ packages:
     source: hosted
     version: "2.2.0"
   http:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: http
       sha256: "87721a4a50b19c7f1d49001e51409bddc46303966ce89a65af4f4e6004896412"

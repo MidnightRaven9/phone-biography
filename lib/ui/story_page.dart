@@ -14,6 +14,7 @@ class StoryPage extends StatefulWidget {
     required this.onRetry,
     required this.onSave,
     required this.onShare,
+    this.onSettings,
     super.key,
   });
 
@@ -21,6 +22,10 @@ class StoryPage extends StatefulWidget {
   final Future<void> Function() onRetry;
   final Future<void> Function() onSave;
   final Future<void> Function() onShare;
+
+  /// Optional settings entry point added by the Task 12 app shell. Existing
+  /// callers that omit it keep the original AppBar unchanged.
+  final VoidCallback? onSettings;
 
   @override
   State<StoryPage> createState() => _StoryPageState();
@@ -43,7 +48,17 @@ class _StoryPageState extends State<StoryPage> {
   Widget build(BuildContext context) {
     final story = widget.story;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tonight')),
+      appBar: AppBar(
+        title: const Text('Tonight'),
+        actions: <Widget>[
+          if (widget.onSettings != null)
+            IconButton(
+              tooltip: 'Settings',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: widget.onSettings,
+            ),
+        ],
+      ),
       body: SafeArea(
         child: story == null
             ? _emptyState()

@@ -6,6 +6,9 @@
     <!-- Coarse usage stats are read only while the app is open, after the user
          grants usage access in system settings. No timed events are stored. -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
+    <!-- One-shot notification when a finished story is waiting in the archive.
+         No foreground service and no all-day notification are used. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Stories, tone, and consent live in SharedPreferences on the device.
          Disable Auto Backup so personal data cannot leave the device (spec
          non-goal: no cloud sync or upload of personal data). -->

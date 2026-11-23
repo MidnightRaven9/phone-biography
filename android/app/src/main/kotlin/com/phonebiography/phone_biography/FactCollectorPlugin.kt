@@ -9,6 +9,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.hardware.Sensor
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
@@ -42,6 +44,7 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
         private const val METHOD_COLLECT_DAY_FACTS = "collectDayFacts"
         private const val METHOD_HAS_USAGE_ACCESS = "hasUsageAccess"
         private const val METHOD_OPEN_USAGE_SETTINGS = "openUsageSettings"
+        private const val METHOD_DEVICE_STATE = "deviceState"
         private const val MINUTES_PER_DAY = 24 * 60
 
         fun register(engine: FlutterEngine, context: Context) {
@@ -75,6 +78,7 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
                         openUsageSettings()
                         result.success(null)
                     }
+                    METHOD_DEVICE_STATE -> result.success(deviceState())
                     else -> result.notImplemented()
                 }
             } catch (error: DateTimeParseException) {
@@ -165,7 +169,7 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
         val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         val batteryLevel =
             if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else 0
-        val plugged = battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+        val plugged = isPluggedIn(battery)
 
         return mapOf(
             "dayKey" to dayKey,
@@ -180,10 +184,37 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
             "movingMinutes" to movementMinutes(dayStart, dayEnd, now),
             "lightBucket" to coarseLightBucket(readSensorValue(Sensor.TYPE_LIGHT)),
             "batteryLevel" to batteryLevel,
-            "wasCharging" to (plugged != 0),
+            "wasCharging" to plugged,
             "busiestPhase" to busiestPhase,
         )
     }
+
+    /**
+     * Live device signals for the nightly gate and the Wi-Fi-only download.
+     *
+     * No new permission is required: charging comes from the same sticky battery
+     * broadcast used for facts, idle from PowerManager, and Wi-Fi from the
+     * active network's transport (ACCESS_NETWORK_STATE is implied by the
+     * connectivity APIs on this API level). All three are sampled at call time
+     * and never persisted.
+     */
+    fun deviceState(): Map<String, Any?> {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val connectivity =
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        val capabilities = connectivity?.activeNetwork
+            ?.let { connectivity.getNetworkCapabilities(it) }
+        return mapOf(
+            "isCharging" to isPluggedIn(battery),
+            "isIdle" to (powerManager?.isInteractive == false),
+            "isWifi" to (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true),
+        )
+    }
+
+    /** Charging state from the sticky battery broadcast, or false when absent. */
+    private fun isPluggedIn(battery: android.content.Intent?): Boolean =
+        (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
 
     /** True when the user has granted Android usage access to this app. */
     fun hasUsageAccess(): Boolean {

@@ -7,5 +7,6 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         FactCollectorPlugin.register(flutterEngine, this)
+        NotificationHelper.register(flutterEngine, this)
     }
 }
