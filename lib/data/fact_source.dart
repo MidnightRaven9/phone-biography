@@ -12,7 +12,8 @@ class FactRepository {
   final FactSource source;
 
   Future<DayFacts> collectForDate(DateTime date) {
-    return source.collect(_formatDayKey(date));
+    final local = date.toLocal();
+    return source.collect(_formatDayKey(local));
   }
 }
 
