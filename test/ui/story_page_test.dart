@@ -17,6 +17,12 @@ import '../helpers/fact_fixtures.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  // Reset shared preferences for every widget test: the settings-page test
+  // must not inherit tone/consent values written by an earlier test.
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   testWidgets('empty story state offers retry', (tester) async {
     var retries = 0;
     await tester.pumpWidget(MaterialApp(home: StoryPage(story: null, onRetry: () async { retries++; }, onSave: () async {}, onShare: () async {})));
@@ -55,6 +61,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(saves, 1);
     expect(shares, 1);
+  });
+
+  testWidgets('the story page can change tone and rewrite in that voice',
+      (tester) async {
+    var rewrites = 0;
+    Tone? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoryPage(
+          story: sampleStory(),
+          onRetry: () async {},
+          onSave: () async {},
+          onShare: () async {},
+          currentTone: Tone.honest,
+          onToneChanged: (tone) => chosen = tone,
+          onRewrite: () async {
+            rewrites++;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rewrite in this voice'), findsOneWidget);
+    await tester.tap(find.text('funny'));
+    await tester.pumpAndSettle();
+    expect(chosen, Tone.funny);
+
+    await tester.tap(find.text('Rewrite in this voice'));
+    await tester.pumpAndSettle();
+    expect(rewrites, 1);
   });
 
   testWidgets('onboarding requires an explicit consent answer before continuing',

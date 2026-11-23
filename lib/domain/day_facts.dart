@@ -40,8 +40,11 @@ class DayFacts {
 
   /// Non-zero values among the facts that make good narrative material.
   ///
-  /// Deliberately excludes [screenOffMinutes], [batteryLevel], [wasCharging]
-  /// and [busiestPhase]: those are not evidence that the day had a story.
+  /// Includes [batteryLevel] and [wasCharging] because they are collected
+  /// without usage access: declining that optional permission degrades the
+  /// story to the remaining sensors, it must not block story generation.
+  /// Deliberately excludes [screenOffMinutes] and [busiestPhase]: those are
+  /// not evidence that the day had a story.
   int get factCount {
     var count = 0;
     if (pickups != 0) count++;
@@ -49,6 +52,8 @@ class DayFacts {
     if (faceDownMinutes != 0) count++;
     if (movingMinutes != 0) count++;
     if (lightBucket != 0) count++;
+    if (batteryLevel > 0) count++;
+    if (wasCharging) count++;
     return count;
   }
 

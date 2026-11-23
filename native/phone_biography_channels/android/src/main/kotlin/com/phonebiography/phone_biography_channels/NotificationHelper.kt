@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * One-shot "story ready" notifications on `com.phonebiography/notifications`.
  *
- * Deliberately tiny: a low-importance channel and a single auto-cancelled
+ * Deliberately tiny: an IMPORTANCE_DEFAULT channel and a single auto-cancelled
  * notification whose tap reopens MainActivity. There is no foreground service,
  * no all-day/persistent notification, and no error notification for skipped
  * nights — [showStoryNotification] is called only after a story was archived.

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/story.dart';
+import '../domain/tone.dart';
 import '../share/story_card.dart';
 
 /// Shows tonight's story, or an empty state with a manual retry when the
@@ -15,6 +16,9 @@ class StoryPage extends StatefulWidget {
     required this.onSave,
     required this.onShare,
     this.onSettings,
+    this.currentTone,
+    this.onToneChanged,
+    this.onRewrite,
     super.key,
   });
 
@@ -26,6 +30,12 @@ class StoryPage extends StatefulWidget {
   /// Optional settings entry point added by the Task 12 app shell. Existing
   /// callers that omit it keep the original AppBar unchanged.
   final VoidCallback? onSettings;
+
+  /// Optional voice controls. The brief's four required callbacks are
+  /// unchanged; callers that omit these keep the original story view.
+  final Tone? currentTone;
+  final ValueChanged<Tone>? onToneChanged;
+  final Future<void> Function()? onRewrite;
 
   @override
   State<StoryPage> createState() => _StoryPageState();
@@ -126,6 +136,46 @@ class _StoryPageState extends State<StoryPage> {
               child: const Text('Share'),
             ),
           ],
+        ),
+        _voiceControls(),
+      ],
+    );
+  }
+
+  /// Tone is changeable on the story page; tapping "Rewrite in this voice"
+  /// regenerates tonight's story with the newly chosen voice (spec §119-122).
+  Widget _voiceControls() {
+    final tone = widget.currentTone;
+    final onToneChanged = widget.onToneChanged;
+    final onRewrite = widget.onRewrite;
+    if (tone == null || onToneChanged == null || onRewrite == null) {
+      return const SizedBox.shrink();
+    }
+    return Column(
+      children: <Widget>[
+        const SizedBox(height: 12),
+        const Text(
+          'Narrator voice',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          alignment: WrapAlignment.center,
+          children: <Widget>[
+            for (final option in Tone.values)
+              ChoiceChip(
+                label: Text(option.label),
+                selected: option == tone,
+                onSelected: (_) => onToneChanged(option),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : () => _run(onRewrite),
+          icon: const Icon(Icons.autorenew),
+          label: const Text('Rewrite in this voice'),
         ),
       ],
     );

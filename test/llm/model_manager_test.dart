@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phone_biography/config/model_config.dart';
@@ -17,21 +19,40 @@ const String payloadDigest =
 class FakeDownloadClient implements DownloadClient {
   FakeDownloadClient({this.bytes, this.chunkSize});
 
+  /// The full artifact payload. When the manager resumes from a byte offset,
+  /// only the bytes after that offset are streamed.
   final List<int>? bytes;
   final int? chunkSize;
   int calls = 0;
   String? lastUrl;
+  int lastResumeFrom = -1;
 
   @override
-  Stream<List<int>> download(String url) async* {
+  Stream<List<int>> download(String url, {int resumeFrom = 0}) async* {
     calls++;
     lastUrl = url;
+    lastResumeFrom = resumeFrom;
     final payload = bytes;
     if (payload == null || payload.isEmpty) return;
+    final start = resumeFrom.clamp(0, payload.length);
     final size = chunkSize ?? payload.length;
-    for (var i = 0; i < payload.length; i += size) {
+    for (var i = start; i < payload.length; i += size) {
       yield payload.sublist(i, min(i + size, payload.length));
     }
+  }
+}
+
+/// Lets a test hold a download open so [ModelManager.cancel] can be exercised.
+class _ControlledDownloadClient implements DownloadClient {
+  _ControlledDownloadClient(this.controller);
+
+  final StreamController<List<int>> controller;
+  int calls = 0;
+
+  @override
+  Stream<List<int>> download(String url, {int resumeFrom = 0}) {
+    calls++;
+    return controller.stream;
   }
 }
 
@@ -180,5 +201,96 @@ void main() {
 
     expect(InstalledModelCache.value, isNot(same(cached)));
     expect(InstalledModelCache.value, isNull);
+  });
+
+  test('cancel stops an in-flight download and leaves no artifact or part',
+      () async {
+    final controller = StreamController<List<int>>();
+    final client = _ControlledDownloadClient(controller);
+    final manager = ModelManager(
+      client: client,
+      isWifi: () => true,
+      sha256: validDigest,
+    );
+    final firstProgress = Completer<void>();
+    final done = Completer<void>();
+    final subscription = manager.download().listen(
+      (_) {
+        if (!firstProgress.isCompleted) firstProgress.complete();
+      },
+      onDone: () {
+        if (!done.isCompleted) done.complete();
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!done.isCompleted) done.completeError(error, stack);
+      },
+    );
+    addTearDown(() async {
+      await subscription.cancel();
+      if (!controller.isClosed) await controller.close();
+    });
+
+    for (var i = 0; i < 20 && client.calls == 0; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(client.calls, 1);
+    controller.add(List<int>.filled(32, 9));
+    await firstProgress.future.timeout(const Duration(seconds: 2));
+    expect(File('${artifactPath()}.part').existsSync(), isTrue);
+
+    manager.cancel();
+
+    await done.future.timeout(const Duration(seconds: 2));
+    expect(File(artifactPath()).existsSync(), isFalse);
+    expect(File('${artifactPath()}.part').existsSync(), isFalse);
+  });
+
+  test('a resumed download hashes the existing bytes and verifies the whole file',
+      () async {
+    final payload = List<int>.generate(2048, (index) => index % 251);
+    final half = payload.length ~/ 2;
+    final partial = File('${artifactPath()}.part');
+    await partial.create(recursive: true);
+    await partial.writeAsBytes(payload.sublist(0, half));
+
+    final client = FakeDownloadClient(bytes: payload, chunkSize: 128);
+    final digest = crypto.sha256.convert(payload).toString();
+    final manager = ModelManager(
+      client: client,
+      isWifi: () => true,
+      sha256: digest,
+      isSupported: () => true,
+    );
+
+    final progress = await manager.download().toList();
+
+    expect(client.calls, 1);
+    expect(client.lastResumeFrom, half);
+    expect(progress.last, 1.0);
+    expect(await File(artifactPath()).readAsBytes(), payload);
+    expect(File('${artifactPath()}.part').existsSync(), isFalse);
+  });
+
+  test('a corrupt .part with a good tail digest still fails verification',
+      () async {
+    final payload = List<int>.filled(1024, 4);
+    final tail = payload.sublist(512);
+    final partial = File('${artifactPath()}.part');
+    await partial.create(recursive: true);
+    await partial.writeAsBytes(List<int>.filled(512, 1));
+
+    final manager = ModelManager(
+      client: FakeDownloadClient(bytes: tail),
+      isWifi: () => true,
+      sha256: crypto.sha256.convert(payload).toString(),
+      isSupported: () => true,
+    );
+
+    await expectLater(
+      manager.download().toList(),
+      throwsA(isA<ChecksumMismatch>()),
+    );
+    expect(File(artifactPath()).existsSync(), isFalse);
+    expect(File('${artifactPath()}.part').existsSync(), isFalse);
   });
 }

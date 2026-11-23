@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi' show Abi;
 import 'dart:io';
 
@@ -42,8 +43,11 @@ class ChecksumMismatch implements Exception {
 ///
 /// Real clients wrap an HTTP response; tests inject a deterministic stream.
 /// The manager only ever calls [download] while connected to Wi-Fi.
+/// [resumeFrom] is the byte offset of an existing `.part` file: clients that
+/// support range requests continue from there, others restart at zero and the
+/// manager's whole-file digest gate rejects the resulting duplicate bytes.
 abstract class DownloadClient {
-  Stream<List<int>> download(String url);
+  Stream<List<int>> download(String url, {int resumeFrom = 0});
 }
 
 /// Returns whether this device can actually run LiteRT-LM.
@@ -124,6 +128,23 @@ class ModelManager {
   final String sha256;
   final bool Function() isSupported;
 
+  /// Active byte stream, held so a user-initiated cancel can stop it. The
+  /// manager's existing `finally` then removes the `.part` file.
+  StreamIterator<List<int>>? _activeDownload;
+  bool _cancelRequested = false;
+
+  /// Stops an in-flight download. Safe to call when none is active.
+  ///
+  /// The underlying subscription is cancelled and the stream closes without
+  /// an error, so callers return to `notDownloaded` rather than `error`.
+  void cancel() {
+    final active = _activeDownload;
+    if (active == null) return;
+    _cancelRequested = true;
+    _activeDownload = null;
+    active.cancel();
+  }
+
   String get _artifactFileName =>
       Uri.parse(ModelConfig.artifactUrl).pathSegments.last;
 
@@ -155,30 +176,46 @@ class ModelManager {
   /// Streams download progress in `0..1` and installs the verified artifact.
   ///
   /// Emits nothing at all on cellular, and does not call [DownloadClient] in
-  /// that case. Bytes go to a `.part` file first; the final artifact is
-  /// installed only after the full SHA-256 digest matches [sha256]. A
-  /// mismatch (or any stream error) deletes the partial file and throws
-  /// [ChecksumMismatch] for a digest mismatch.
+  /// that case. An existing `.part` file is resumed: its bytes are hashed
+  /// first, new bytes are appended, and the digest of the WHOLE accumulated
+  /// file must match [sha256] before the atomic rename. A mismatch (or any
+  /// stream error) deletes the partial file and throws [ChecksumMismatch] for
+  /// a digest mismatch. [cancel] closes the stream cleanly and leaves neither
+  /// an artifact nor a stale partial behind.
   Stream<double> download() async* {
     if (!isWifi()) return;
 
+    _cancelRequested = false;
     final directory = await _modelDirectory();
     await directory.create(recursive: true);
     final artifact = File(
       '${directory.path}${Platform.pathSeparator}$_artifactFileName',
     );
     final partial = File('${artifact.path}.part');
-    final writer = partial.openWrite();
+
+    final existingBytes = partial.existsSync() ? partial.lengthSync() : 0;
+    final writer = partial.openWrite(
+      mode: existingBytes > 0 ? FileMode.append : FileMode.write,
+    );
     final collector = _DigestCollector();
     final hashSink = crypto.sha256.startChunkedConversion(collector);
     final expectedDigest = sha256.toLowerCase();
 
-    var received = 0;
+    var received = existingBytes;
     var lastProgress = 0.0;
     var writerClosed = false;
     var installed = false;
+    final iterator = StreamIterator<List<int>>(
+      client.download(ModelConfig.artifactUrl, resumeFrom: existingBytes),
+    );
+    _activeDownload = iterator;
     try {
-      await for (final chunk in client.download(ModelConfig.artifactUrl)) {
+      if (existingBytes > 0) {
+        // A resumed download must verify the bytes already on disk too.
+        await partial.openRead().forEach(hashSink.add);
+      }
+      while (await iterator.moveNext()) {
+        final chunk = iterator.current;
         if (chunk.isEmpty) continue;
         writer.add(chunk);
         hashSink.add(chunk);
@@ -191,6 +228,7 @@ class ModelManager {
           yield progress;
         }
       }
+      if (_cancelRequested) return;
       await writer.close();
       writerClosed = true;
       hashSink.close();
@@ -207,6 +245,8 @@ class ModelManager {
       installed = true;
       if (lastProgress < 1.0) yield 1.0;
     } finally {
+      _activeDownload = null;
+      _cancelRequested = false;
       if (!writerClosed) await writer.close();
       if (!installed && partial.existsSync()) await partial.delete();
     }

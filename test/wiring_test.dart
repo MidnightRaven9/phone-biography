@@ -6,6 +6,7 @@ import 'package:phone_biography/data/fact_source.dart';
 import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
 import 'package:phone_biography/domain/story.dart';
+import 'package:phone_biography/domain/tone.dart';
 import 'package:phone_biography/llm/story_generator.dart';
 import 'package:phone_biography/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,7 +22,12 @@ String _validResponse() {
 }
 
 class RecordingNotifier implements StoryNotifier {
+  RecordingNotifier({List<String>? trace}) : trace = trace ?? <String>[];
+
   final List<String> events = <String>[];
+
+  /// Optional shared trace so tests can observe the real save/notify order.
+  final List<String> trace;
   bool throwOnShow = false;
   int permissionRequests = 0;
 
@@ -33,19 +39,23 @@ class RecordingNotifier implements StoryNotifier {
   @override
   Future<void> show(String title, String body) async {
     events.add('notify');
+    trace.add('notify');
     if (throwOnShow) throw StateError('notification channel unavailable');
   }
 }
 
 class RecordingArchive extends StoryArchive {
-  RecordingArchive(super.prefs);
+  RecordingArchive(super.prefs, {List<String>? trace})
+    : trace = trace ?? <String>[];
 
   final List<String> events = <String>[];
+  final List<String> trace;
   Story? preloaded;
 
   @override
   Future<void> save(Story story) async {
     events.add('save');
+    trace.add('save');
     await super.save(story);
   }
 
@@ -209,12 +219,12 @@ void main() {
   test('generateStoryOnce saves before it notifies', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final archive = RecordingArchive(prefs);
-    final notifier = RecordingNotifier();
-    final order = <String>[];
+    // ONE shared trace: both overrides append as their call happens, so a
+    // notify-before-save regression can no longer hide behind concatenation.
+    final trace = <String>[];
+    final archive = RecordingArchive(prefs, trace: trace);
+    final notifier = RecordingNotifier(trace: trace);
 
-    // Record interleaving by observing both recorders after the awaited call:
-    // save is added first by generateStoryOnce, notify only afterwards.
     await generateStoryOnce(
       repository: FactRepository(FakeFactSource()),
       archive: archive,
@@ -228,11 +238,152 @@ void main() {
       notifier: notifier,
       clock: () => DateTime(2026, 11, 23, 23),
     );
-    order
-      ..addAll(archive.events)
-      ..addAll(notifier.events);
 
-    expect(order, <String>['save', 'notify']);
+    expect(trace, <String>['save', 'notify']);
+  });
+
+  test('usage-access denial still produces a story from the remaining facts',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final deniedFacts = facts(
+      pickups: 0,
+      screenOnMinutes: 0,
+      screenOffMinutes: 0,
+      faceDownMinutes: 0,
+      movingMinutes: 0,
+      lightBucket: 2,
+      batteryLevel: 87,
+      wasCharging: true,
+    );
+    expect(deniedFacts.factCount, 3);
+    expect(deniedFacts.hasEnoughFacts, isTrue);
+    expect(facts().hasEnoughFacts, isFalse, reason: 'all-zero days stay quiet');
+
+    final archive = RecordingArchive(prefs);
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource(response: deniedFacts)),
+      archive: archive,
+      settings: SettingsStore(prefs),
+      generator: StoryGenerator(engine),
+      deviceState: () async => <String, dynamic>{
+        'isCharging': true,
+        'isIdle': true,
+        'isWifi': true,
+      },
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+    );
+
+    expect(engine.calls, 1);
+    expect(await archive.forDay('2026-11-23'), isNotNull);
+  });
+
+  test('manual retry before 21:00 generates while the scheduler would skip',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final archive = RecordingArchive(prefs);
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: SettingsStore(prefs),
+      generator: StoryGenerator(engine),
+      deviceState: () async => <String, dynamic>{
+        'isCharging': false,
+        'isIdle': false,
+        'isWifi': true,
+      },
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 12),
+      manual: true,
+    );
+
+    expect(engine.calls, 1);
+    expect(await archive.forDay('2026-11-23'), isNotNull);
+  });
+
+  test('manual retry still respects the one-story-per-day idempotency gate',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final archive = RecordingArchive(prefs)
+      ..preloaded = story('2026-11-23', 'already archived');
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: SettingsStore(prefs),
+      generator: StoryGenerator(engine),
+      deviceState: () async => <String, dynamic>{
+        'isCharging': true,
+        'isIdle': true,
+        'isWifi': true,
+      },
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+      manual: true,
+    );
+
+    expect(engine.calls, 0);
+    expect((await archive.forDay('2026-11-23'))!.body, 'already archived');
+  });
+
+  test('a forced rewrite with a new tone replaces the stored story', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = SettingsStore(prefs);
+    final archive = RecordingArchive(prefs);
+    await archive.save(story('2026-11-23', 'original body'));
+    expect((await archive.forDay('2026-11-23'))!.tone, Tone.honest);
+
+    await settings.saveTone(Tone.sarcastic);
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+
+    // Without force the day is still idempotent, even on the manual path.
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: settings,
+      generator: StoryGenerator(engine),
+      deviceState: () async => <String, dynamic>{
+        'isCharging': true,
+        'isIdle': true,
+        'isWifi': true,
+      },
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+      manual: true,
+    );
+    expect(engine.calls, 0);
+
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: settings,
+      generator: StoryGenerator(engine),
+      deviceState: () async => <String, dynamic>{
+        'isCharging': true,
+        'isIdle': true,
+        'isWifi': true,
+      },
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+      force: true,
+      manual: true,
+    );
+
+    expect(engine.calls, 1);
+    expect(engine.prompts.single, contains('sarcastic voice'));
+    final rewritten = await archive.forDay('2026-11-23');
+    expect(rewritten, isNotNull);
+    expect(rewritten!.tone, Tone.sarcastic);
+    expect(rewritten.body, isNot('original body'));
+    expect(await archive.all(), hasLength(1));
   });
 
   group('native channel registration guards', () {
@@ -241,8 +392,14 @@ void main() {
         'android/app/src/main/java/io/flutter/plugins/'
         'GeneratedPluginRegistrant.java',
       );
-      expect(registrant.existsSync(), isTrue,
-          reason: 'run flutter pub get to regenerate the plugin registrant');
+      // Generated by `flutter pub get` and gitignored. A fresh checkout that
+      // runs `flutter test` first must not fail for a build artifact.
+      if (!registrant.existsSync()) {
+        markTestSkipped(
+          'GeneratedPluginRegistrant.java is a gitignored build artifact; '
+          'run flutter pub get to generate it before asserting its contents.',
+        );
+      }
       expect(
         registrant.readAsStringSync(),
         contains(

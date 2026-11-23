@@ -12,6 +12,7 @@ import 'data/method_channel_fact_source.dart';
 import 'data/settings_store.dart';
 import 'data/story_archive.dart';
 import 'domain/story.dart';
+import 'domain/tone.dart';
 import 'llm/litert_text_engine.dart';
 import 'llm/model_manager.dart';
 import 'llm/story_generator.dart';
@@ -62,12 +63,19 @@ class _HttpDownloadClient implements DownloadClient {
   const _HttpDownloadClient();
 
   @override
-  Stream<List<int>> download(String url) async* {
+  Stream<List<int>> download(String url, {int resumeFrom = 0}) async* {
     final uri = Uri.parse(url);
     final client = http.Client();
     try {
-      final response = await client.send(http.Request('GET', uri));
-      if (response.statusCode != 200) {
+      final request = http.Request('GET', uri);
+      if (resumeFrom > 0) {
+        request.headers['Range'] = 'bytes=$resumeFrom-';
+      }
+      final response = await client.send(request);
+      // 206 is a resumed range; 200 means the server ignored Range and sent
+      // the whole artifact. Accept both so the manager's whole-file digest
+      // remains the single source of truth about what gets installed.
+      if (response.statusCode != 200 && response.statusCode != 206) {
         await response.stream.drain<void>();
         throw http.ClientException(
           'Model download failed with HTTP ${response.statusCode}',
@@ -85,6 +93,13 @@ class _HttpDownloadClient implements DownloadClient {
 /// background isolate. Every decision uses the device-local clock, and the
 /// archive idempotency key is always the day key returned by the facts source.
 ///
+/// [force] bypasses only the one-story-per-day idempotency gate, for a
+/// user-initiated tone rewrite that deliberately overwrites tonight's story.
+/// [manual] bypasses the 21:00/23:00 charging-and-idle window for a
+/// user-initiated retry, but still respects idempotency unless [force] is set.
+/// The background scheduler leaves both false. Sparse days are always skipped
+/// quietly by [StoryGenerator], regardless of either flag.
+///
 /// Public so the whole gate/skip/notify sequence can be tested with seams;
 /// [clock] is injectable only to make time-dependent gate tests deterministic.
 Future<void> generateStoryOnce({
@@ -95,6 +110,8 @@ Future<void> generateStoryOnce({
   required Future<Map<String, dynamic>> Function() deviceState,
   required StoryNotifier notifier,
   DateTime Function()? clock,
+  bool force = false,
+  bool manual = false,
 }) async {
   final now = (clock ?? DateTime.now)();
   final facts = await repository.collectForDate(now);
@@ -102,14 +119,14 @@ Future<void> generateStoryOnce({
   final alreadyGenerated = await archive.forDay(dayKey) != null;
   final state = await deviceState();
 
-  if (!shouldGenerateNow(
+  final gateAllows = shouldGenerateNow(
     now: now,
     isCharging: state['isCharging'] == true,
     isIdle: state['isIdle'] == true,
-    alreadyGenerated: alreadyGenerated,
-  )) {
-    return;
-  }
+    alreadyGenerated: alreadyGenerated && !force,
+  );
+  if (!manual && !gateAllows) return;
+  if (manual && alreadyGenerated && !force) return;
 
   final tone = await settings.loadTone();
   final story = await generator.generate(facts: facts, tone: tone, now: now);
@@ -147,6 +164,8 @@ void _nightlyCallbackDispatcher() {
     try {
       final prefs = await SharedPreferences.getInstance();
       final source = MethodChannelFactSource();
+      // One native snapshot for the whole job: Wi-Fi gating and the
+      // charging/idle gate must observe the same device state.
       final state = await source.deviceState();
       final modelManager = ModelManager(
         client: const _HttpDownloadClient(),
@@ -158,7 +177,7 @@ void _nightlyCallbackDispatcher() {
         archive: StoryArchive(prefs),
         settings: SettingsStore(prefs),
         generator: StoryGenerator(LiteRTTextEngine(modelManager)),
-        deviceState: source.deviceState,
+        deviceState: () async => state,
         notifier: const _MethodChannelStoryNotifier(),
       );
       // "Not due" and "skipped quietly" are both successful checks; the
@@ -223,6 +242,8 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   Story? _story;
   ModelStatus _modelStatus = ModelStatus.notDownloaded;
   double? _downloadProgress;
+  bool _downloadCancelled = false;
+  Tone? _tone;
 
   @override
   void initState() {
@@ -250,6 +271,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
 
     final onboardingComplete = await settings.loadOnboardingComplete();
     final consentAnswered = settings.hasModelConsentAnswer;
+    final tone = await settings.loadTone();
 
     // Usage access is "settled" once sampled: denial degrades the story but
     // never blocks routing (spec: no all-day service, no blocking).
@@ -282,6 +304,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       _consentAnswered = consentAnswered;
       _usageAccessSettled = true;
       _story = tonight;
+      _tone = tone;
       _booting = false;
     });
 
@@ -306,7 +329,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     // WorkManager retains the dispatcher handle; the scheduler itself need not
     // be kept alive on the main isolate.
     final scheduler = NightlyScheduler(
-      _generateTonight,
+      () => _generateTonight(),
       callbackDispatcher: _nightlyCallbackDispatcher,
     );
     try {
@@ -318,8 +341,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     }
   }
 
-  /// Shared by the nightly scheduler and the StoryPage "Try again" button.
-  Future<void> _generateTonight() async {
+  /// Shared by the nightly scheduler, the StoryPage "Try again" button and
+  /// the tone rewrite action. Only user-initiated calls set [manual] or
+  /// [force]; the scheduler always calls with the defaults.
+  Future<void> _generateTonight({bool force = false, bool manual = false}) async {
     final repository = _repository;
     final archive = _archive;
     final settings = _settings;
@@ -342,9 +367,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         generator: generator,
         deviceState: deviceState,
         notifier: notifier,
+        force: force,
+        manual: manual,
       );
     } catch (_) {
-      // Best-effort nightly generation: no error notification on failure.
+      // Best-effort generation: no error notification on failure.
     }
     final latest = await archive.all();
     final dayKey = _localDayKey(DateTime.now());
@@ -406,27 +433,55 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       return;
     }
 
+    _downloadCancelled = false;
     setState(() {
       _modelStatus = ModelStatus.downloading;
       _downloadProgress = 0;
     });
     try {
       await for (final progress in modelManager.download()) {
+        if (_downloadCancelled) break;
         if (!mounted) return;
         setState(() => _downloadProgress = progress);
       }
-      if (!mounted) return;
+      if (_downloadCancelled || !mounted) return;
       setState(() {
         _modelStatus = ModelStatus.ready;
         _downloadProgress = null;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (_downloadCancelled || !mounted) return;
       setState(() {
         _modelStatus = ModelStatus.error;
         _downloadProgress = null;
       });
     }
+  }
+
+  /// User-initiated download cancellation. The manager stops the byte stream
+  /// and its `finally` removes the `.part` file; no final artifact is
+  /// installed and the UI goes straight back to `notDownloaded`.
+  void _cancelDownload() {
+    _modelManager?.cancel();
+    _downloadCancelled = true;
+    if (mounted) {
+      setState(() {
+        _modelStatus = ModelStatus.notDownloaded;
+        _downloadProgress = null;
+      });
+    }
+  }
+
+  /// Rebuilds tonight's story in the voice currently stored in settings.
+  /// Unlike the nightly job this is user-initiated, so it bypasses both the
+  /// one-story-per-day and the nightly window gates (sparse days still skip).
+  Future<void> _rewriteTonight() async {
+    final settings = _settings;
+    if (settings == null) return;
+    final tone = await settings.loadTone();
+    if (!mounted) return;
+    setState(() => _tone = tone);
+    await _generateTonight(force: true, manual: true);
   }
 
   Future<void> _saveStory() async {
@@ -485,10 +540,16 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final Widget page = ready
         ? StoryPage(
             story: _story,
-            onRetry: _generateTonight,
+            onRetry: () => _generateTonight(manual: true),
             onSave: _saveStory,
             onShare: _shareStory,
             onSettings: () => _openSettings(context),
+            currentTone: _tone,
+            onToneChanged: (tone) async {
+              await _settings!.saveTone(tone);
+              if (mounted) setState(() => _tone = tone);
+            },
+            onRewrite: _rewriteTonight,
           )
         : OnboardingPage(
             settings: _settings!,
@@ -499,7 +560,21 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     return Column(
       children: <Widget>[
         if (_modelStatus == ModelStatus.downloading)
-          LinearProgressIndicator(value: _downloadProgress),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: LinearProgressIndicator(value: _downloadProgress),
+                ),
+                const SizedBox(width: 12),
+                TextButton(
+                  onPressed: _cancelDownload,
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ),
+          ),
         Expanded(child: page),
       ],
     );

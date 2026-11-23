@@ -54,7 +54,7 @@ void main() {
   test('repository propagates collection errors', () async {
     final source = FakeFactSource()..error = StateError('permission denied');
 
-    expect(
+    await expectLater(
       FactRepository(source).collectForDate(DateTime(2026)),
       throwsStateError,
     );
