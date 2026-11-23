@@ -1,0 +1,184 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phone_biography/config/app_config.dart';
+import 'package:phone_biography/data/method_channel_fact_source.dart';
+import 'package:phone_biography/data/settings_store.dart';
+import 'package:phone_biography/data/story_archive.dart';
+import 'package:phone_biography/domain/tone.dart';
+import 'package:phone_biography/share/story_card.dart';
+import 'package:phone_biography/ui/onboarding_page.dart';
+import 'package:phone_biography/ui/settings_page.dart';
+import 'package:phone_biography/ui/story_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/fact_fixtures.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('empty story state offers retry', (tester) async {
+    var retries = 0;
+    await tester.pumpWidget(MaterialApp(home: StoryPage(story: null, onRetry: () async { retries++; }, onSave: () async {}, onShare: () async {})));
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(retries, 1);
+  });
+
+  testWidgets('a story shows the card preview and save/share actions',
+      (tester) async {
+    var saves = 0;
+    var shares = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StoryPage(
+          story: sampleStory(),
+          onRetry: () async {},
+          onSave: () async {
+            saves++;
+          },
+          onShare: () async {
+            shares++;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StoryCard), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(shares, 1);
+  });
+
+  testWidgets('onboarding requires an explicit consent answer before continuing',
+      (tester) async {
+    final store = await freshStore();
+    var finished = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingPage(
+          settings: store,
+          factSource: MethodChannelFactSource(),
+          onFinished: () => finished++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open usage settings'), findsOneWidget);
+    expect(find.text('Allow download'), findsOneWidget);
+    expect(find.text('Skip download'), findsOneWidget);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(finished, 0);
+
+    await tester.tap(find.text('Allow download'));
+    await tester.pumpAndSettle();
+    expect(await store.loadModelConsent(), isTrue);
+
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(finished, 1);
+  });
+
+  testWidgets('onboarding tone selector persists the chosen voice',
+      (tester) async {
+    final store = await freshStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingPage(
+          settings: store,
+          factSource: MethodChannelFactSource(),
+          onFinished: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('quiet'));
+    await tester.pumpAndSettle();
+    expect(await store.loadTone(), Tone.quiet);
+  });
+
+  testWidgets('onboarding offers to open Android usage settings', (tester) async {
+    final channel = MethodChannel(factsChannelName);
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingPage(
+          settings: await freshStore(),
+          factSource: MethodChannelFactSource(),
+          onFinished: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open usage settings'));
+    await tester.pumpAndSettle();
+    expect(calls.map((call) => call.method), contains('openUsageSettings'));
+  });
+
+  testWidgets(
+      'settings changes tone, toggles consent, deletes model and lists archive',
+      (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = SettingsStore(prefs);
+    final archive = StoryArchive(prefs);
+    await archive.save(story('2026-11-23', 'first body'));
+    await archive.save(story('2026-11-24', 'second body'));
+    var deletes = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          settings: store,
+          archive: archive,
+          onDeleteModel: () async {
+            deletes++;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('2026-11-23'), findsOneWidget);
+    expect(find.text('2026-11-24'), findsOneWidget);
+    expect(find.text('Model download consent'), findsOneWidget);
+
+    await tester.tap(find.text('funny'));
+    await tester.pumpAndSettle();
+    expect(await store.loadTone(), Tone.funny);
+
+    await tester.tap(find.byType(Switch));
+    await tester.pumpAndSettle();
+    expect(await store.loadModelConsent(), isTrue);
+
+    await tester.tap(find.text('Delete model'));
+    await tester.pumpAndSettle();
+    expect(deletes, 1);
+  });
+}
+
+Future<SettingsStore> freshStore() async {
+  SharedPreferences.setMockInitialValues({});
+  return SettingsStore(await SharedPreferences.getInstance());
+}
