@@ -14,6 +14,13 @@ interface UsageEvent {
 object UsageEventAggregator {
     const val BACKGROUND = 0
     const val FOREGROUND = 1
+    const val MINUTES_PER_DAY = 24 * 60
+
+    /** Screen-off time is unknown (zero) when no usage data was available. */
+    fun screenOffMinutes(screenOnMinutes: Int, hasUsageData: Boolean): Int {
+        if (!hasUsageData) return 0
+        return (MINUTES_PER_DAY - screenOnMinutes.coerceIn(0, MINUTES_PER_DAY))
+    }
 
     /** Counts only transitions from background into foreground. */
     fun aggregatePickups(events: List<UsageEvent>): Int {

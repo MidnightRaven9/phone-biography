@@ -63,7 +63,7 @@ void main() {
     expect(facts.busiestPhase, TimePhase.early);
     expect(calls, hasLength(1));
     expect(calls.single.method, 'collectDayFacts');
-    expect(calls.single.arguments, '2026-11-23');
+    expect(calls.single.arguments, <String, Object?>{'dayKey': '2026-11-23'});
   });
 
   test('exposes usage access helpers on the facts channel', () async {

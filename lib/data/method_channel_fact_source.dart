@@ -15,7 +15,7 @@ class MethodChannelFactSource implements FactSource {
   Future<DayFacts> collect(String dayKey) async {
     final Object? response = await _channel.invokeMethod<Object?>(
       'collectDayFacts',
-      dayKey,
+      <String, Object?>{'dayKey': dayKey},
     );
     final nativeMap = (response as Map<Object?, Object?>)
         .cast<String, dynamic>();

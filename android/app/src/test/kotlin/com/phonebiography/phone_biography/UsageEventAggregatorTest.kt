@@ -39,4 +39,11 @@ class UsageEventAggregatorTest {
         assertEquals(1, UsageEventAggregator.aggregatePickups(events))
         assertEquals(0, UsageEventAggregator.aggregatePickups(emptyList()))
     }
+
+    @Test
+    fun `screen off is unknown without usage data`() {
+        assertEquals(0, UsageEventAggregator.screenOffMinutes(0, false))
+        assertEquals(0, UsageEventAggregator.screenOffMinutes(210, false))
+        assertEquals(1230, UsageEventAggregator.screenOffMinutes(210, true))
+    }
 }

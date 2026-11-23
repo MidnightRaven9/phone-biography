@@ -99,6 +99,7 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
         val calendar = Calendar.getInstance()
         var screenOnMillis = 0L
         var screenOnStart: Long? = null
+        var hasUsageData = false
 
         if (hasUsageAccess()) {
             val usageStats =
@@ -108,6 +109,7 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
                 while (query?.hasNextEvent() == true) {
                     val native = UsageEvents.Event()
                     query.getNextEvent(native)
+                    hasUsageData = true
                     calendar.timeInMillis = native.timeStamp
                     when (native.eventType) {
                         UsageEvents.Event.ACTIVITY_RESUMED -> rawEvents.add(
@@ -169,7 +171,10 @@ class FactCollectorPlugin(private val context: Context) : MethodChannel.MethodCa
             "dayKey" to dayKey,
             "pickups" to pickups,
             "screenOnMinutes" to screenOnMinutes,
-            "screenOffMinutes" to (MINUTES_PER_DAY - screenOnMinutes),
+            "screenOffMinutes" to UsageEventAggregator.screenOffMinutes(
+                screenOnMinutes,
+                hasUsageData,
+            ),
             // No face-down history is available without all-day sensor collection.
             "faceDownMinutes" to 0,
             "movingMinutes" to movementMinutes(dayStart, dayEnd, now),
