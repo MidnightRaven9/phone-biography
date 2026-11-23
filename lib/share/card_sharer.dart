@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:gal/gal.dart';
+import 'package:path_provider/path_provider.dart' show getTemporaryDirectory;
 import 'package:share_plus/share_plus.dart';
 
 /// Save/share boundary used by the story page. Keeping it abstract lets UI
@@ -12,11 +13,15 @@ abstract class CardSharer {
 }
 
 /// Android implementation: `gal` writes the PNG to the gallery and
-/// `share_plus` opens the system share sheet with a temporary PNG file.
+/// `share_plus` opens the system share sheet with a PNG staged in the app's
+/// own cache directory (the only root its Android FileProvider exposes).
 class SystemCardSharer implements CardSharer {
-  const SystemCardSharer({this.album = 'Phone Biography'});
+  const SystemCardSharer({this.album = 'Phone Biography', this.cacheDirectory});
 
   final String album;
+
+  /// Test seam. Defaults to `getTemporaryDirectory()` (Android `cacheDir`).
+  final Directory? cacheDirectory;
 
   @override
   Future<void> saveToGallery(Uint8List bytes) async {
@@ -36,10 +41,17 @@ class SystemCardSharer implements CardSharer {
     );
   }
 
-  /// `share_plus` needs a file path on Android, so the rendered PNG is staged
-  /// in its own system-temp directory. The OS reclaims it after the session.
+  /// `share_plus` 13.x Android exposes only `<cacheDir>/share_plus/` through
+  /// its FileProvider, and copies the supplied file there before sharing
+  /// (rejecting files already inside that folder). Stage in a sibling
+  /// `phone_biography` folder under `cacheDir` instead; using a stable name
+  /// also avoids accumulating stale PNGs on every share.
   Future<File> _writeTempPng(Uint8List bytes) async {
-    final directory = await Directory.systemTemp.createTemp('phone_biography_');
+    final base = cacheDirectory ?? await getTemporaryDirectory();
+    final directory = Directory(
+      '${base.path}${Platform.pathSeparator}phone_biography',
+    );
+    await directory.create(recursive: true);
     final file = File('${directory.path}${Platform.pathSeparator}story.png');
     await file.writeAsBytes(bytes, flush: true);
     return file;

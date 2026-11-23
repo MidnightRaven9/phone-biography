@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart'
     show
         BoxConstraints,
+        LayerHandle,
         OffsetLayer,
         PipelineOwner,
         RenderBox,
@@ -136,42 +137,59 @@ Future<Uint8List> renderStoryCard(Story story) async {
 
   final boundary = RenderRepaintBoundary();
   final pipelineOwner = PipelineOwner();
-  // Pass an explicit focus manager: the default one registers global handlers
-  // as a side effect, which is undesirable for an offscreen render.
+  // An explicit focus manager keeps the binding's global one untouched. It is
+  // disposed below so repeated renders cannot accumulate observers/listeners.
   final buildOwner = BuildOwner(focusManager: FocusManager());
-  boundary.attach(pipelineOwner);
-  // A detached render tree has no RenderView to own its root layer. Attach one
-  // explicitly so flushPaint really paints instead of skipping the subtree.
-  final rootLayer = OffsetLayer()..attach(pipelineOwner);
-  boundary.scheduleInitialPaint(rootLayer);
+  // A detached render tree has no RenderView to own its root layer. Keep an
+  // explicit handle so the layer is released exactly once during cleanup.
+  final rootLayer = OffsetLayer();
+  final layerHandle = LayerHandle(rootLayer);
+  ui.Image? image;
 
-  RenderObjectToWidgetAdapter<RenderBox>(
-    container: boundary,
-    child: Directionality(
-      textDirection: TextDirection.ltr,
-      child: DefaultTextStyle(
-        style: const TextStyle(color: _ink, fontFamily: 'Roboto'),
-        child: StoryCard(story: story),
+  try {
+    boundary.attach(pipelineOwner);
+    // Attaching the layer makes flushPaint paint instead of skipping the tree.
+    rootLayer.attach(pipelineOwner);
+    boundary.scheduleInitialPaint(rootLayer);
+
+    RenderObjectToWidgetAdapter<RenderBox>(
+      container: boundary,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: DefaultTextStyle(
+          style: const TextStyle(color: _ink, fontFamily: 'Roboto'),
+          child: StoryCard(story: story),
+        ),
       ),
-    ),
-  ).attachToRenderTree(buildOwner);
+    ).attachToRenderTree(buildOwner);
 
-  // There is no RenderView to supply constraints to this detached root, so
-  // lay it out explicitly at the fixed logical card size.
-  boundary.layout(
-    const BoxConstraints.tightFor(width: _logicalWidth, height: _logicalHeight),
-  );
-  pipelineOwner
-    ..flushLayout()
-    ..flushCompositingBits()
-    ..flushPaint();
+    // There is no RenderView to supply constraints to this detached root, so
+    // lay it out explicitly at the fixed logical card size.
+    boundary.layout(
+      const BoxConstraints.tightFor(
+        width: _logicalWidth,
+        height: _logicalHeight,
+      ),
+    );
+    pipelineOwner
+      ..flushLayout()
+      ..flushCompositingBits()
+      ..flushPaint();
 
-  final image = await boundary.toImage(pixelRatio: _pixelRatio);
-  final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-
-  if (byteData == null) {
-    throw StateError('Could not encode the story card as a PNG.');
+    image = await boundary.toImage(pixelRatio: _pixelRatio);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (byteData == null) {
+      throw StateError('Could not encode the story card as a PNG.');
+    }
+    return byteData.buffer.asUint8List();
+  } finally {
+    image?.dispose();
+    if (rootLayer.attached) rootLayer.detach();
+    // boundary.dispose() releases the render object's layer handle; releasing
+    // ours below disposes the layer exactly once via LayerHandle refcounting.
+    boundary.dispose();
+    layerHandle.layer = null;
+    buildOwner.focusManager.dispose();
+    pipelineOwner.dispose();
   }
-  return byteData.buffer.asUint8List();
 }

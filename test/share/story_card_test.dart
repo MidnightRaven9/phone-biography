@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_biography/share/story_card.dart';
@@ -26,6 +27,23 @@ void main() {
 
     expect(image.width, 1080);
     expect(image.height, 1920);
+  });
+
+  test('repeated renders keep the global pointer routes balanced', () async {
+    final routesBefore =
+        GestureBinding.instance.pointerRouter.debugGlobalRouteCount;
+
+    for (var i = 0; i < 3; i++) {
+      final image = await decodePng(await renderStoryCard(sampleStory()));
+      expect(image.width, 1080);
+      expect(image.height, 1920);
+      image.dispose();
+    }
+
+    expect(
+      GestureBinding.instance.pointerRouter.debugGlobalRouteCount,
+      routesBefore,
+    );
   });
 }
 
