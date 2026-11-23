@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phone_biography/config/app_config.dart';
 import 'package:phone_biography/domain/day_facts.dart';
 import 'package:phone_biography/domain/fact_sanitizer.dart';
 import 'package:phone_biography/domain/story.dart';
@@ -48,5 +49,79 @@ void main() {
       ).wordCount,
       3,
     );
+  });
+
+  test('sample story word count is within the configured range', () {
+    expect(
+      sampleStory().wordCount,
+      inInclusiveRange(storyMinWords, storyMaxWords),
+    );
+  });
+
+  test('day facts survive a JSON round trip for every phase', () {
+    for (final phase in TimePhase.values) {
+      final original = facts(
+        dayKey: '2026-11-23',
+        pickups: 11,
+        screenOnMinutes: 210,
+        screenOffMinutes: 1230,
+        faceDownMinutes: 42,
+        movingMinutes: 65,
+        lightBucket: 2,
+        batteryLevel: 87,
+        wasCharging: true,
+        busiestPhase: phase,
+      );
+
+      final restored = DayFacts.fromJson(original.toJson());
+
+      expect(restored.dayKey, original.dayKey);
+      expect(restored.pickups, original.pickups);
+      expect(restored.screenOnMinutes, original.screenOnMinutes);
+      expect(restored.screenOffMinutes, original.screenOffMinutes);
+      expect(restored.faceDownMinutes, original.faceDownMinutes);
+      expect(restored.movingMinutes, original.movingMinutes);
+      expect(restored.lightBucket, original.lightBucket);
+      expect(restored.batteryLevel, original.batteryLevel);
+      expect(restored.wasCharging, original.wasCharging);
+      expect(restored.busiestPhase, phase);
+    }
+  });
+
+  test('story survives a JSON round trip for every tone', () {
+    final createdAt = DateTime(2026, 11, 23, 23, 5, 6);
+
+    for (final tone in Tone.values) {
+      final original = Story(
+        dayKey: '2026-11-23',
+        tone: tone,
+        title: 'The day I was mostly a paperweight',
+        body: 'A body that still has enough words to be a story.',
+        createdAt: createdAt,
+      );
+
+      final restored = Story.fromJson(original.toJson());
+
+      expect(restored.dayKey, original.dayKey);
+      expect(restored.tone, tone);
+      expect(restored.title, original.title);
+      expect(restored.body, original.body);
+      expect(restored.createdAt, createdAt);
+    }
+  });
+
+  test('sanitized facts expose exactly the sanitized key set', () {
+    final keys = sanitizeFacts(sampleFacts()).toJson().keys.toSet();
+
+    expect(keys, {
+      'pickups',
+      'screenOnMinutes',
+      'screenOffMinutes',
+      'faceDownMinutes',
+      'movingMinutes',
+      'lightBucket',
+      'busiestPhase',
+      'batteryBucket',
+    });
   });
 }

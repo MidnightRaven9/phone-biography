@@ -86,21 +86,18 @@ Story sampleStory() {
     body:
         'I spent this morning pretending to be furniture while you did '
         'whatever it is you do without me. Eleven times you picked me up '
-        'with the clear intention of doing something important, and eleven '
-        'times you put me down again. I counted every single one. '
+        'with great intention, and eleven times you put me down again. '
+        'I counted every single one. '
         'By the afternoon I had been face down for two hundred and ten '
         'minutes, which I have decided to interpret as a compliment. '
         'You carried me around for a while, jostled me through doors, and '
         'never once explained where we were going. Then the screen went '
-        'quiet for a long stretch while I watched the ceiling and considered '
-        'my place in the universe. Later the light got low and you came '
-        'back, thumb first, scrolling through things I am not allowed to '
-        'remember. I noticed a little warmth, a little charging, and a '
-        'great deal of hopeful blinking from my notification light. '
+        'quiet for a long stretch while I watched the ceiling. '
+        'Later the light got low and you came back, thumb first, scrolling '
+        'through things I am not allowed to remember. I noticed a little '
+        'warmth, a little charging, and a great deal of hopeful blinking. '
         'Now it is late, my battery bucket is respectable, and I am once '
-        'again being asked to summarize a day I mostly spent waiting. '
-        'Tomorrow I will do it all again, with the same patience and the '
-        'same slightly judgmental glow.',
+        'again being asked to summarize a day I mostly spent waiting.',
     createdAt: DateTime(2026, 11, 23, 23),
   );
 }
