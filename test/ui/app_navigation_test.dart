@@ -1,11 +1,43 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_biography/config/model_config.dart';
 import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
+import 'package:phone_biography/llm/model_manager.dart';
 import 'package:phone_biography/main.dart';
 import 'package:phone_biography/ui/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Byte source that is never reached by the shell-level gate test.
+class _UnusedDownloadClient implements DownloadClient {
+  const _UnusedDownloadClient();
+
+  @override
+  Stream<List<int>> download(String url, {int resumeFrom = 0}) async* {}
+}
+
+/// Counts download starts without touching the filesystem or network, so a
+/// test can observe the shell's cached network predicate flipping in-session.
+class _DownloadProbeManager extends ModelManager {
+  _DownloadProbeManager()
+      : super(
+          client: const _UnusedDownloadClient(),
+          canDownload: () => true,
+          sha256: ModelConfig.modelSha256,
+        );
+
+  int downloadStarts = 0;
+
+  @override
+  Future<ModelStatus> checkSupport() async => ModelStatus.notDownloaded;
+
+  @override
+  Stream<double> download() async* {
+    downloadStarts++;
+    yield 1.0;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +129,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Use mobile data?'), findsNothing);
     expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+  });
+
+  testWidgets('a Settings network choice starts the download without a restart',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsStore.onboardingCompleteKey: true,
+      SettingsStore.modelConsentKey: true,
+      SettingsStore.downloadOnAnyNetworkKey: false,
+    });
+    final store = SettingsStore(await SharedPreferences.getInstance());
+    final manager = _DownloadProbeManager();
+
+    await tester.pumpWidget(PhoneBiographyApp(
+      settings: store,
+      modelManager: manager,
+      // Stay on cellular: only the stored opt-in may open the byte stream.
+      deviceState: () async => <String, dynamic>{'isWifi': false},
+    ));
+    await tester.pumpAndSettle();
+
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+    expect(manager.downloadStarts, 0);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Any network'), 200);
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsOneWidget);
+    await tester.tap(find.text('Use mobile data'));
+    await tester.pumpAndSettle();
+
+    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+    // The shell refreshed its cached predicate via onNetworkChoiceChanged and
+    // re-entered the download flow while this same widget tree was alive.
+    expect(manager.downloadStarts, 1);
   });
 
   testWidgets('settings page offers a usage access entry after onboarding',

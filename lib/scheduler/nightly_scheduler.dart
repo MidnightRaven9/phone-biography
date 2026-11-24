@@ -7,7 +7,7 @@ const String generationTaskName = 'nightlyGeneration';
 
 /// WorkManager floors periodic intervals at 15 minutes. Starting the periodic
 /// job at 22:00 with this interval gives repeated checks at 22:00, 22:15, ...
-/// through the deadline at 23:00; [shouldGenerateNow] remains the authority on
+/// with no closing deadline; [shouldGenerateNow] remains the authority on
 /// whether any given check actually generates a story.
 const Duration generationRetryInterval = Duration(minutes: 15);
 

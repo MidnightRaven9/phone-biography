@@ -95,10 +95,11 @@ class _HttpDownloadClient implements DownloadClient {
 ///
 /// [force] bypasses only the one-story-per-day idempotency gate, for a
 /// user-initiated tone rewrite that deliberately overwrites tonight's story.
-/// [manual] bypasses the 22:00/23:00 window for a user-initiated retry, but
+/// [manual] bypasses the 22:00 start gate for a user-initiated retry, but
 /// still respects idempotency unless [force] is set.
-/// The background scheduler leaves both false. Sparse days are always skipped
-/// quietly by [StoryGenerator], regardless of either flag.
+/// The background scheduler leaves both false. Quiet days are no longer
+/// skipped: [StoryGenerator] always attempts a story and uses the quiet-day
+/// prompt when no narrative facts were recorded.
 ///
 /// Public so the whole gate/skip/notify sequence can be tested with seams;
 /// [clock] is injectable only to make time-dependent gate tests deterministic.
@@ -398,6 +399,17 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     await _startModelDownloadIfNeeded();
   }
 
+  /// Settings persisted a new network choice. Refresh the shell's cached
+  /// predicate and re-enter the download flow without waiting for a relaunch.
+  Future<void> _onNetworkChoiceChanged() async {
+    final settings = _settings;
+    if (settings == null) return;
+    final allowsDownload = await settings.loadDownloadOnAnyNetwork();
+    if (!mounted) return;
+    setState(() => _networkAllowsDownload = allowsDownload);
+    await _startModelDownloadIfNeeded();
+  }
+
   Future<void> _startModelDownloadIfNeeded() async {
     final settings = _settings;
     final modelManager = _modelManager;
@@ -405,9 +417,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     if (settings == null || modelManager == null || deviceState == null) return;
     if (!_onboardingComplete || !settings.hasModelConsentAnswer) return;
     if (!await settings.loadModelConsent()) return;
+    // A choice change mid-download must not start a second byte stream.
+    if (_modelStatus == ModelStatus.downloading) return;
 
-    // Re-read the stored choice so a selection made in onboarding or Settings
-    // is honoured without needing a callback into this shell.
+    // Boot and onboarding refresh the stored choice here; Settings pushes it
+    // through _onNetworkChoiceChanged when the owner switches chips in-session.
     _networkAllowsDownload = await settings.loadDownloadOnAnyNetwork();
     await _refreshDeviceState(deviceState);
     if (!_lastIsWifi && !_networkAllowsDownload) {
@@ -468,7 +482,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
 
   /// Rebuilds tonight's story in the voice currently stored in settings.
   /// Unlike the nightly job this is user-initiated, so it bypasses both the
-  /// one-story-per-day and the nightly window gates (sparse days still skip).
+  /// one-story-per-day and the 22:00 start gates; quiet days get a story too.
   Future<void> _rewriteTonight() async {
     final settings = _settings;
     if (settings == null) return;
@@ -516,6 +530,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
           openUsageSettings: factSource.openUsageSettings,
           openBatteryOptimizationSettings:
               factSource.openBatteryOptimizationSettings,
+          onNetworkChoiceChanged: _onNetworkChoiceChanged,
         ),
       ),
     );

@@ -221,7 +221,6 @@ void main() {
     );
     expect(deniedFacts.factCount, 3);
     expect(deniedFacts.hasEnoughFacts, isTrue);
-    expect(facts().hasEnoughFacts, isFalse, reason: 'all-zero days stay quiet');
 
     final archive = RecordingArchive(prefs);
     final engine = FakeTextEngine(responses: [_validResponse()]);
@@ -376,13 +375,26 @@ void main() {
         factsSource,
         contains('METHOD_OPEN_BATTERY_SETTINGS = "openBatteryOptimizationSettings"'),
       );
-      expect(manifest, contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
+      expect(
+        manifest,
+        matches(
+          RegExp(
+            r'<uses-permission\s+android:name="android\.permission\.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"\s*/>',
+          ),
+        ),
+      );
       expect(notifier, contains('NotificationManager.IMPORTANCE_HIGH'));
 
       // Android never raises an existing channel's importance, so installed
       // apps need a fresh high-importance ID. The old channel is left alone.
-      expect(notifier, contains('CHANNEL_ID = "phone_biography_stories_high"'));
-      expect(notifier, isNot(contains('"phone_biography_stories"')));
+      expect(
+        notifier,
+        matches(RegExp(r'CHANNEL_ID\s*=\s*"phone_biography_stories_high"')),
+      );
+      expect(
+        notifier,
+        isNot(matches(RegExp(r'CHANNEL_ID\s*=\s*"phone_biography_stories"'))),
+      );
       expect(notifier, isNot(contains('deleteNotificationChannel')));
     });
   });

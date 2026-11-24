@@ -16,6 +16,7 @@ class SettingsPage extends StatefulWidget {
     required this.hasUsageAccess,
     required this.openUsageSettings,
     required this.openBatteryOptimizationSettings,
+    this.onNetworkChoiceChanged,
     super.key,
   });
 
@@ -34,6 +35,10 @@ class SettingsPage extends StatefulWidget {
   /// Seam for the Android battery-optimization prompt; declining is safe and
   /// never disables story generation.
   final Future<void> Function() openBatteryOptimizationSettings;
+
+  /// Notifies the app shell after a network choice was persisted, so the
+  /// download gate can be refreshed in this session rather than at next boot.
+  final VoidCallback? onNetworkChoiceChanged;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -136,6 +141,7 @@ class _SettingsPageState extends State<SettingsPage>
         onSaved: (value) {
           if (!mounted) return;
           setState(() => _anyNetwork = value);
+          widget.onNetworkChoiceChanged?.call();
         },
       );
 

@@ -9,7 +9,7 @@ import 'package:phone_biography/config/app_config.dart';
 ///
 /// Caller contract (Task 12): pass a device-local [DateTime] — normally
 /// `DateTime.now()` — so that `now.hour` is the device's local hour and the
-/// window matches the user's 22:00/23:00 local time. Deliberately no
+/// gate opens at the user's 22:00 local time. Deliberately no
 /// `toLocal()` is applied here: converting a UTC input inside this pure
 /// function would change the decision for that input and hide a caller bug.
 ///
