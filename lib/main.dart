@@ -160,13 +160,10 @@ void _nightlyCallbackDispatcher() {
     try {
       final prefs = await SharedPreferences.getInstance();
       final source = MethodChannelFactSource();
-      // One native snapshot for the whole job: ModelManager's Wi-Fi predicate
-      // still reads it here. Task 3 replaces that with the stored network
-      // choice; generation no longer depends on charging or idle state.
-      final state = await source.deviceState();
       final modelManager = ModelManager(
         client: const _HttpDownloadClient(),
-        isWifi: () => state['isWifi'] == true,
+        // The background job only generates stories; it never downloads.
+        canDownload: () => false,
         sha256: ModelConfig.modelSha256,
       );
       await generateStoryOnce(
@@ -224,6 +221,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   bool _consentAnswered = false;
   bool _usageAccessSettled = false;
   bool _lastIsWifi = false;
+  bool _networkAllowsDownload = false;
 
   SettingsStore? _settings;
   FactRepository? _repository;
@@ -256,7 +254,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final modelManager = widget.modelManager ??
         ModelManager(
           client: const _HttpDownloadClient(),
-          isWifi: () => _lastIsWifi,
+          canDownload: () => _lastIsWifi || _networkAllowsDownload,
           sha256: ModelConfig.modelSha256,
         );
     final generator =
@@ -408,8 +406,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     if (!_onboardingComplete || !settings.hasModelConsentAnswer) return;
     if (!await settings.loadModelConsent()) return;
 
+    // Re-read the stored choice so a selection made in onboarding or Settings
+    // is honoured without needing a callback into this shell.
+    _networkAllowsDownload = await settings.loadDownloadOnAnyNetwork();
     await _refreshDeviceState(deviceState);
-    if (!_lastIsWifi) {
+    if (!_lastIsWifi && !_networkAllowsDownload) {
       if (mounted) setState(() => _modelStatus = ModelStatus.notDownloaded);
       return;
     }

@@ -62,6 +62,43 @@ void main() {
     expect(find.text('Open usage settings'), findsOneWidget);
   });
 
+  testWidgets('settings warns before allowing any-network downloads',
+      (tester) async {
+    final store = SettingsStore(await SharedPreferences.getInstance());
+
+    await tester.pumpWidget(const PhoneBiographyApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+
+    // The persistent usage-access section must survive the new choice row.
+    expect(find.text('Usage access'), findsOneWidget);
+    expect(find.text('Open usage settings'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Any network'), 200);
+    expect(find.text('Wi-Fi only'), findsOneWidget);
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use mobile data'));
+    await tester.pumpAndSettle();
+    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsNothing);
+    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+  });
+
   testWidgets('settings page offers a usage access entry after onboarding',
       (tester) async {
     final prefs = await SharedPreferences.getInstance();

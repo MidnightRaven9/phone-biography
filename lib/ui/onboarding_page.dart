@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/method_channel_fact_source.dart';
 import '../data/settings_store.dart';
 import '../domain/tone.dart';
+import 'mobile_data_confirmation.dart';
 
 /// First-run screen: explains usage access, lets the owner choose the
 /// narrator's voice, and records an explicit model-download answer.
@@ -29,6 +30,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   late Tone _tone;
   bool _consent = false;
   bool _consentAnswered = false;
+  bool _anyNetwork = false;
   bool _busy = false;
 
   @override
@@ -42,10 +44,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
     final consent = await widget.settings.loadModelConsent();
+    final anyNetwork = await widget.settings.loadDownloadOnAnyNetwork();
     if (!mounted) return;
     setState(() {
       _tone = tone;
       _consent = consent;
+      _anyNetwork = anyNetwork;
     });
   }
 
@@ -62,6 +66,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
       _consent = consent;
       _consentAnswered = true;
     });
+  }
+
+  /// Persists the network choice. The warning is shown on every attempt to
+  /// switch from Wi-Fi only until the owner confirms; cancelling leaves both
+  /// the stored value and the chip on Wi-Fi only.
+  Future<void> _setNetwork(bool anyNetwork) async {
+    if (anyNetwork && !_anyNetwork && !await confirmMobileData(context)) {
+      return;
+    }
+    await widget.settings.saveDownloadOnAnyNetwork(anyNetwork);
+    if (!mounted) return;
+    setState(() => _anyNetwork = anyNetwork);
   }
 
   Future<void> _openUsageSettings() async {
@@ -93,8 +109,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Welcome')),
       body: SafeArea(
-        // Compact on purpose: every decision stays reachable on a short
-        // screen without hiding controls behind a scroll gesture.
+        // Kept compact so every decision is at most one short scroll away on
+        // a small screen.
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
@@ -141,7 +157,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               const SizedBox(height: 4),
               const Text(
                 'A small on-device model writes the stories (about 500 MB). '
-                'It downloads over Wi-Fi only, with your consent.',
+                'It downloads only with your consent; choose the network below.',
               ),
               const SizedBox(height: 6),
               Wrap(
@@ -156,6 +172,22 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     label: const Text('Skip download'),
                     selected: _consentAnswered && !_consent,
                     onSelected: (_) => _setConsent(false),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                children: <Widget>[
+                  ChoiceChip(
+                    label: const Text('Wi-Fi only'),
+                    selected: !_anyNetwork,
+                    onSelected: (_) => _setNetwork(false),
+                  ),
+                  ChoiceChip(
+                    label: const Text('Any network'),
+                    selected: _anyNetwork,
+                    onSelected: (_) => _setNetwork(true),
                   ),
                 ],
               ),

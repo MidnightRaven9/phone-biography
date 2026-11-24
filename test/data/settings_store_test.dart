@@ -62,6 +62,24 @@ void main() {
     expect(await store.isOnboarded, isTrue);
   });
 
+  test('the network choice defaults to Wi-Fi only', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = SettingsStore(await SharedPreferences.getInstance());
+
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+  });
+
+  test('an any-network choice survives a fresh store over the same prefs',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+
+    await SettingsStore(prefs).saveDownloadOnAnyNetwork(true);
+
+    final reloaded = SettingsStore(await SharedPreferences.getInstance());
+    expect(await reloaded.loadDownloadOnAnyNetwork(), isTrue);
+  });
+
   test('a fresh store reads values written by another store instance', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

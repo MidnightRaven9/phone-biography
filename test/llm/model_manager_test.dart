@@ -87,21 +87,40 @@ void main() {
     }
   });
 
-  test('download does not start on cellular', () async {
+  test('download does not start when the caller denies network access',
+      () async {
     final client = FakeDownloadClient();
     final manager = ModelManager(
       client: client,
-      isWifi: () => false,
+      canDownload: () => false,
       sha256: validDigest,
     );
     expect(await manager.download().isEmpty, isTrue);
     expect(client.calls, 0);
   });
 
+  test('a cellular download proceeds when the owner opted in', () async {
+    // The caller's predicate is now the only network gate: no Wi-Fi-only
+    // check is consulted, so an opted-in cellular download streams bytes.
+    final payload = List<int>.filled(1024, 3);
+    final client = FakeDownloadClient(bytes: payload, chunkSize: 128);
+    final manager = ModelManager(
+      client: client,
+      canDownload: () => true,
+      sha256: crypto.sha256.convert(payload).toString(),
+    );
+
+    final progress = await manager.download().toList();
+
+    expect(client.calls, 1);
+    expect(progress.last, 1.0);
+    expect(File(artifactPath()).existsSync(), isTrue);
+  });
+
   test('a checksum mismatch fails the download', () async {
     final manager = ModelManager(
       client: FakeDownloadClient(bytes: <int>[1, 2, 3]),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
     );
     await expectLater(
@@ -115,7 +134,7 @@ void main() {
   test('an unsupported device reports unsupported', () async {
     final manager = ModelManager(
       client: FakeDownloadClient(),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
       isSupported: () => false,
     );
@@ -129,7 +148,7 @@ void main() {
   test('a supported device without an artifact is notDownloaded', () async {
     final manager = ModelManager(
       client: FakeDownloadClient(),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
       isSupported: () => true,
     );
@@ -144,7 +163,7 @@ void main() {
     );
     final manager = ModelManager(
       client: client,
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: payloadDigest,
       isSupported: () => true,
     );
@@ -166,7 +185,7 @@ void main() {
   test('deleteModel removes the artifact and is safe when absent', () async {
     final manager = ModelManager(
       client: FakeDownloadClient(),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
       isSupported: () => true,
     );
@@ -190,7 +209,7 @@ void main() {
   test('deleteModel invalidates the process-wide installed-model cache', () async {
     final manager = ModelManager(
       client: FakeDownloadClient(),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
       isSupported: () => true,
     );
@@ -209,7 +228,7 @@ void main() {
     final client = _ControlledDownloadClient(controller);
     final manager = ModelManager(
       client: client,
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: validDigest,
     );
     final firstProgress = Completer<void>();
@@ -257,7 +276,7 @@ void main() {
     final digest = crypto.sha256.convert(payload).toString();
     final manager = ModelManager(
       client: client,
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: digest,
       isSupported: () => true,
     );
@@ -281,7 +300,7 @@ void main() {
 
     final manager = ModelManager(
       client: FakeDownloadClient(bytes: tail),
-      isWifi: () => true,
+      canDownload: () => true,
       sha256: crypto.sha256.convert(payload).toString(),
       isSupported: () => true,
     );

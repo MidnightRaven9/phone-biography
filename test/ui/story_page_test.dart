@@ -113,6 +113,7 @@ void main() {
     expect(find.text('Allow download'), findsOneWidget);
     expect(find.text('Skip download'), findsOneWidget);
 
+    await tester.scrollUntilVisible(find.text('Continue'), 200);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(finished, 0);
@@ -121,11 +122,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(await store.loadModelConsent(), isTrue);
 
+    await tester.scrollUntilVisible(find.text('Continue'), 200);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(finished, 1);
     expect(await store.loadOnboardingComplete(), isTrue);
     expect(await store.isOnboarded, isTrue);
+  });
+
+  testWidgets('onboarding warns before storing an any-network choice',
+      (tester) async {
+    final store = await freshStore();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OnboardingPage(
+          settings: store,
+          factSource: MethodChannelFactSource(),
+          onFinished: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wi-Fi only'), findsOneWidget);
+    expect(find.text('Any network'), findsOneWidget);
+
+    await tester.tap(find.text('Wi-Fi only'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsNothing);
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsOneWidget);
+    expect(
+      find.text(
+        'Downloading the writing model uses about 500 MB and may incur '
+        'carrier charges. Wi-Fi is recommended.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+
+    // Cancelling does not consume the warning: the next attempt asks again.
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsOneWidget);
+    await tester.tap(find.text('Use mobile data'));
+    await tester.pumpAndSettle();
+    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+
+    // Once stored, the choice is not re-warned.
+    await tester.tap(find.text('Any network'));
+    await tester.pumpAndSettle();
+    expect(find.text('Use mobile data?'), findsNothing);
+    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
   });
 
   testWidgets('onboarding tone selector persists the chosen voice',

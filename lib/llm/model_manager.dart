@@ -42,7 +42,8 @@ class ChecksumMismatch implements Exception {
 /// Minimal byte source for the one-time artifact download.
 ///
 /// Real clients wrap an HTTP response; tests inject a deterministic stream.
-/// The manager only ever calls [download] while connected to Wi-Fi.
+/// The manager only ever calls [download] when the caller's
+/// [ModelManager.canDownload] predicate allows it.
 /// [resumeFrom] is the byte offset of an existing `.part` file: clients that
 /// support range requests continue from there, others restart at zero and the
 /// manager's whole-file digest gate rejects the resulting duplicate bytes.
@@ -113,18 +114,18 @@ class _DigestCollector implements Sink<crypto.Digest> {
 ///
 /// Consent is deliberately **not** checked here: the onboarding/settings UI
 /// decides whether [download] may be called. There is no background or
-/// automatic download. The only implicit gate is Wi-Fi, so a consented
-/// download still refuses to spend mobile data.
+/// automatic download. The caller supplies the network gate through
+/// [canDownload], so consent alone never overrides the chosen network.
 class ModelManager {
   ModelManager({
     required this.client,
-    required this.isWifi,
+    required this.canDownload,
     required this.sha256,
     this.isSupported = defaultSupportCheck,
   });
 
   final DownloadClient client;
-  final bool Function() isWifi;
+  final bool Function() canDownload;
   final String sha256;
   final bool Function() isSupported;
 
@@ -175,15 +176,15 @@ class ModelManager {
 
   /// Streams download progress in `0..1` and installs the verified artifact.
   ///
-  /// Emits nothing at all on cellular, and does not call [DownloadClient] in
-  /// that case. An existing `.part` file is resumed: its bytes are hashed
-  /// first, new bytes are appended, and the digest of the WHOLE accumulated
-  /// file must match [sha256] before the atomic rename. A mismatch (or any
-  /// stream error) deletes the partial file and throws [ChecksumMismatch] for
-  /// a digest mismatch. [cancel] closes the stream cleanly and leaves neither
-  /// an artifact nor a stale partial behind.
+  /// Emits nothing at all and does not call [DownloadClient] when
+  /// [canDownload] refuses. An existing `.part` file is resumed: its bytes
+  /// are hashed first, new bytes are appended, and the digest of the WHOLE
+  /// accumulated file must match [sha256] before the atomic rename. A mismatch
+  /// (or any stream error) deletes the partial file and throws
+  /// [ChecksumMismatch] for a digest mismatch. [cancel] closes the stream
+  /// cleanly and leaves neither an artifact nor a stale partial behind.
   Stream<double> download() async* {
-    if (!isWifi()) return;
+    if (!canDownload()) return;
 
     _cancelRequested = false;
     final directory = await _modelDirectory();

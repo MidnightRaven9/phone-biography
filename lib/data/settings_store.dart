@@ -16,6 +16,9 @@ class SettingsStore {
   /// SharedPreferences key holding the explicit model-download answer.
   static const String modelConsentKey = 'modelConsent';
 
+  /// SharedPreferences key holding the persistent download network choice.
+  static const String downloadOnAnyNetworkKey = 'downloadOnAnyNetwork';
+
   /// SharedPreferences key marking that onboarding was finished.
   ///
   /// A recorded consent answer alone is not enough: the user may answer the
@@ -28,6 +31,9 @@ class SettingsStore {
 
   /// Consent is opt-in: an unanswered prompt means "not allowed".
   static const bool defaultModelConsent = false;
+
+  /// Downloads stay on Wi-Fi until the owner explicitly opts into any network.
+  static const bool defaultDownloadOnAnyNetwork = false;
 
   /// A fresh install has not completed onboarding yet.
   static const bool defaultOnboardingComplete = false;
@@ -50,6 +56,13 @@ class SettingsStore {
 
   Future<void> saveModelConsent(bool consent) =>
       prefs.setBool(modelConsentKey, consent);
+
+  /// Whether the owner allowed the model download over any network.
+  Future<bool> loadDownloadOnAnyNetwork() async =>
+      prefs.getBool(downloadOnAnyNetworkKey) ?? defaultDownloadOnAnyNetwork;
+
+  Future<void> saveDownloadOnAnyNetwork(bool anyNetwork) =>
+      prefs.setBool(downloadOnAnyNetworkKey, anyNetwork);
 
   /// Whether the user has given an explicit answer to the consent prompt.
   ///

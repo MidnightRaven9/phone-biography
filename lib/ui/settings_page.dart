@@ -4,6 +4,7 @@ import '../data/settings_store.dart';
 import '../data/story_archive.dart';
 import '../domain/story.dart';
 import '../domain/tone.dart';
+import 'mobile_data_confirmation.dart';
 
 /// Change the narrator voice and consent, remove the downloaded model, and
 /// browse stories kept in the local-only archive.
@@ -37,6 +38,7 @@ class _SettingsPageState extends State<SettingsPage>
     with WidgetsBindingObserver {
   late Tone _tone;
   bool _consent = false;
+  bool _anyNetwork = false;
   bool _usageAccess = false;
   bool _busy = false;
   List<Story> _stories = const <Story>[];
@@ -66,10 +68,12 @@ class _SettingsPageState extends State<SettingsPage>
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
     final consent = await widget.settings.loadModelConsent();
+    final anyNetwork = await widget.settings.loadDownloadOnAnyNetwork();
     if (!mounted) return;
     setState(() {
       _tone = tone;
       _consent = consent;
+      _anyNetwork = anyNetwork;
     });
     await _loadUsageAccess();
   }
@@ -107,6 +111,18 @@ class _SettingsPageState extends State<SettingsPage>
     await widget.settings.saveModelConsent(consent);
     if (!mounted) return;
     setState(() => _consent = consent);
+  }
+
+  /// Persists the network choice. The warning is shown on every attempt to
+  /// switch from Wi-Fi only until the owner confirms; cancelling leaves both
+  /// the stored value and the chip on Wi-Fi only.
+  Future<void> _setNetwork(bool anyNetwork) async {
+    if (anyNetwork && !_anyNetwork && !await confirmMobileData(context)) {
+      return;
+    }
+    await widget.settings.saveDownloadOnAnyNetwork(anyNetwork);
+    if (!mounted) return;
+    setState(() => _anyNetwork = anyNetwork);
   }
 
   Future<void> _deleteModel() async {
@@ -158,11 +174,27 @@ class _SettingsPageState extends State<SettingsPage>
             SwitchListTile(
               title: const Text('Model download consent'),
               subtitle: const Text(
-                'The on-device writing model is only downloaded over Wi-Fi '
-                'and only after you agree.',
+                'The on-device writing model is only downloaded after you '
+                'agree. Choose the network below.',
               ),
               value: _consent,
               onChanged: _setConsent,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: <Widget>[
+                ChoiceChip(
+                  label: const Text('Wi-Fi only'),
+                  selected: !_anyNetwork,
+                  onSelected: (_) => _setNetwork(false),
+                ),
+                ChoiceChip(
+                  label: const Text('Any network'),
+                  selected: _anyNetwork,
+                  onSelected: (_) => _setNetwork(true),
+                ),
+              ],
             ),
             Align(
               alignment: Alignment.centerLeft,
