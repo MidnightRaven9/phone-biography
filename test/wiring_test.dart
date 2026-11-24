@@ -70,7 +70,6 @@ class _Case {
   const _Case({
     required this.name,
     required this.clock,
-    required this.deviceState,
     this.preload = false,
     this.engineResponses = const <String>[],
     this.sparse = false,
@@ -82,7 +81,6 @@ class _Case {
 
   final String name;
   final DateTime Function() clock;
-  final Map<String, dynamic> deviceState;
   final bool preload;
   final List<String> engineResponses;
   final bool sparse;
@@ -97,13 +95,8 @@ void main() {
 
   final cases = <_Case>[
     _Case(
-      name: 'before the 21:00 window skips without generating or writing',
+      name: 'before the 22:00 window skips without generating or writing',
       clock: () => DateTime(2026, 11, 23, 12),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 0,
       expectedSaves: 0,
@@ -112,11 +105,6 @@ void main() {
     _Case(
       name: 'an already generated day is idempotent',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       preload: true,
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 0,
@@ -126,11 +114,6 @@ void main() {
     _Case(
       name: 'a null story skips quietly with no notification or write',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       sparse: true,
       expectedEngineCalls: 0,
       expectedSaves: 0,
@@ -139,11 +122,6 @@ void main() {
     _Case(
       name: 'a due day saves the story and then notifies',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 1,
       expectedSaves: 1,
@@ -152,11 +130,6 @@ void main() {
     _Case(
       name: 'a failing notifier leaves the archived story intact',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       notifierThrows: true,
       expectedEngineCalls: 1,
@@ -164,17 +137,12 @@ void main() {
       expectedNotifications: 1,
     ),
     _Case(
-      name: 'a not-charging early evening is skipped',
+      name: 'an unplugged 22:00 day still generates',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': false,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
-      expectedEngineCalls: 0,
-      expectedSaves: 0,
-      expectedNotifications: 0,
+      expectedEngineCalls: 1,
+      expectedSaves: 1,
+      expectedNotifications: 1,
     ),
   ];
 
@@ -198,7 +166,6 @@ void main() {
         archive: archive,
         settings: SettingsStore(prefs),
         generator: StoryGenerator(engine),
-        deviceState: () async => testCase.deviceState,
         notifier: notifier,
         clock: testCase.clock,
       );
@@ -230,11 +197,6 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(FakeTextEngine(responses: [_validResponse()])),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: notifier,
       clock: () => DateTime(2026, 11, 23, 23),
     );
@@ -267,11 +229,6 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
     );
@@ -280,7 +237,7 @@ void main() {
     expect(await archive.forDay('2026-11-23'), isNotNull);
   });
 
-  test('manual retry before 21:00 generates while the scheduler would skip',
+  test('manual retry before 22:00 generates while the scheduler would skip',
       () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -292,11 +249,6 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': false,
-        'isIdle': false,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 12),
       manual: true,
@@ -319,11 +271,6 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
@@ -350,11 +297,6 @@ void main() {
       archive: archive,
       settings: settings,
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
@@ -366,11 +308,6 @@ void main() {
       archive: archive,
       settings: settings,
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       force: true,

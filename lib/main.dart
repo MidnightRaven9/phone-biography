@@ -95,8 +95,8 @@ class _HttpDownloadClient implements DownloadClient {
 ///
 /// [force] bypasses only the one-story-per-day idempotency gate, for a
 /// user-initiated tone rewrite that deliberately overwrites tonight's story.
-/// [manual] bypasses the 21:00/23:00 charging-and-idle window for a
-/// user-initiated retry, but still respects idempotency unless [force] is set.
+/// [manual] bypasses the 22:00/23:00 window for a user-initiated retry, but
+/// still respects idempotency unless [force] is set.
 /// The background scheduler leaves both false. Sparse days are always skipped
 /// quietly by [StoryGenerator], regardless of either flag.
 ///
@@ -107,7 +107,6 @@ Future<void> generateStoryOnce({
   required StoryArchive archive,
   required SettingsStore settings,
   required StoryGenerator generator,
-  required Future<Map<String, dynamic>> Function() deviceState,
   required StoryNotifier notifier,
   DateTime Function()? clock,
   bool force = false,
@@ -117,12 +116,9 @@ Future<void> generateStoryOnce({
   final facts = await repository.collectForDate(now);
   final dayKey = facts.dayKey;
   final alreadyGenerated = await archive.forDay(dayKey) != null;
-  final state = await deviceState();
 
   final gateAllows = shouldGenerateNow(
     now: now,
-    isCharging: state['isCharging'] == true,
-    isIdle: state['isIdle'] == true,
     alreadyGenerated: alreadyGenerated && !force,
   );
   if (!manual && !gateAllows) return;
@@ -164,8 +160,9 @@ void _nightlyCallbackDispatcher() {
     try {
       final prefs = await SharedPreferences.getInstance();
       final source = MethodChannelFactSource();
-      // One native snapshot for the whole job: Wi-Fi gating and the
-      // charging/idle gate must observe the same device state.
+      // One native snapshot for the whole job: ModelManager's Wi-Fi predicate
+      // still reads it here. Task 3 replaces that with the stored network
+      // choice; generation no longer depends on charging or idle state.
       final state = await source.deviceState();
       final modelManager = ModelManager(
         client: const _HttpDownloadClient(),
@@ -177,7 +174,6 @@ void _nightlyCallbackDispatcher() {
         archive: StoryArchive(prefs),
         settings: SettingsStore(prefs),
         generator: StoryGenerator(LiteRTTextEngine(modelManager)),
-        deviceState: () async => state,
         notifier: const _MethodChannelStoryNotifier(),
       );
       // "Not due" and "skipped quietly" are both successful checks; the
@@ -349,13 +345,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final archive = _archive;
     final settings = _settings;
     final generator = _generator;
-    final deviceState = _deviceState;
     final notifier = _notifier;
     if (repository == null ||
         archive == null ||
         settings == null ||
         generator == null ||
-        deviceState == null ||
         notifier == null) {
       return;
     }
@@ -365,7 +359,6 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         archive: archive,
         settings: settings,
         generator: generator,
-        deviceState: deviceState,
         notifier: notifier,
         force: force,
         manual: manual,
