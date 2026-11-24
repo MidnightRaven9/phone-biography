@@ -78,6 +78,15 @@ void main() {
     ]);
   });
 
+  test('opens the Android battery prompt through the facts channel', () async {
+    final source = MethodChannelFactSource();
+
+    await source.openBatteryOptimizationSettings();
+
+    expect(calls.single.method, 'openBatteryOptimizationSettings');
+    expect(calls.single.arguments, isNull);
+  });
+
   test('deviceState casts the native map into Dart booleans', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {

@@ -112,6 +112,7 @@ void main() {
           onDeleteModel: () async {},
           hasUsageAccess: () async => false,
           openUsageSettings: () async => opened++,
+          openBatteryOptimizationSettings: () async {},
         ),
       ),
     );
@@ -122,6 +123,37 @@ void main() {
       findsOneWidget,
     );
     await tester.tap(find.text('Open usage settings'));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+  });
+
+  testWidgets('settings battery reliability action opens the system prompt',
+      (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    var opened = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          onDeleteModel: () async {},
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async => opened++,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Doze can delay the nightly story on an unplugged phone. '
+        "This opens Android's battery prompt; declining is safe.",
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Battery reliability'));
     await tester.pumpAndSettle();
     expect(opened, 1);
   });

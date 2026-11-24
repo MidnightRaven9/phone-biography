@@ -35,6 +35,11 @@ class MethodChannelFactSource implements FactSource {
     return _channel.invokeMethod<void>('openUsageSettings');
   }
 
+  /// Opens the Android battery-optimization prompt for the nightly job.
+  Future<void> openBatteryOptimizationSettings() {
+    return _channel.invokeMethod<void>('openBatteryOptimizationSettings');
+  }
+
   /// Samples charging, idle and Wi-Fi state from the native channel.
   ///
   /// Additive seam used by the nightly gate and the Wi-Fi-only model download.

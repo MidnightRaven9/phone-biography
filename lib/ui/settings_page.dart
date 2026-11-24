@@ -15,6 +15,7 @@ class SettingsPage extends StatefulWidget {
     required this.onDeleteModel,
     required this.hasUsageAccess,
     required this.openUsageSettings,
+    required this.openBatteryOptimizationSettings,
     super.key,
   });
 
@@ -29,6 +30,10 @@ class SettingsPage extends StatefulWidget {
   /// been left open when the owner returns to the app.
   final Future<bool> Function() hasUsageAccess;
   final Future<void> Function() openUsageSettings;
+
+  /// Seam for the Android battery-optimization prompt; declining is safe and
+  /// never disables story generation.
+  final Future<void> Function() openBatteryOptimizationSettings;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -90,6 +95,16 @@ class _SettingsPageState extends State<SettingsPage>
     try {
       await widget.openUsageSettings();
       await _loadUsageAccess();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openBatteryOptimizationSettings() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.openBatteryOptimizationSettings();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -157,6 +172,17 @@ class _SettingsPageState extends State<SettingsPage>
               onPressed: _busy ? null : _openUsageSettings,
               icon: const Icon(Icons.settings_outlined),
               label: const Text('Open usage settings'),
+            ),
+            const Divider(height: 32),
+            const Text(
+              'Doze can delay the nightly story on an unplugged phone. '
+              "This opens Android's battery prompt; declining is safe.",
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _openBatteryOptimizationSettings,
+              icon: const Icon(Icons.settings_outlined),
+              label: const Text('Battery reliability'),
             ),
             const Divider(height: 32),
             const Text(

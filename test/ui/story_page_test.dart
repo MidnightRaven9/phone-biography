@@ -250,6 +250,7 @@ void main() {
           },
           hasUsageAccess: () async => true,
           openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
         ),
       ),
     );
@@ -265,12 +266,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(await store.loadModelConsent(), isTrue);
 
+    // The usage-access and battery sections push this button below the fold.
+    await tester.scrollUntilVisible(find.text('Delete model'), 200);
     await tester.tap(find.text('Delete model'));
     await tester.pumpAndSettle();
     expect(deletes, 1);
 
-    // The new usage-access section pushes the archive below the fold; scroll
-    // each entry into view before asserting it is listed.
+    // The usage-access and battery sections push the archive below the fold;
+    // scroll each entry into view before asserting it is listed.
     await tester.scrollUntilVisible(find.text('2026-11-23'), 200);
     expect(find.text('2026-11-23'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('2026-11-24'), 200);

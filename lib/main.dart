@@ -514,6 +514,8 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
           onDeleteModel: modelManager.deleteModel,
           hasUsageAccess: factSource.hasUsageAccess,
           openUsageSettings: factSource.openUsageSettings,
+          openBatteryOptimizationSettings:
+              factSource.openBatteryOptimizationSettings,
         ),
       ),
     );

@@ -12,6 +12,9 @@
     <!-- One-shot notification when a finished story is waiting in the archive.
          No foreground service and no all-day notification are used. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Settings can open the system prompt to exempt the nightly job from Doze.
+         Declining is safe; no automatic exemption is requested. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- Stories, tone, and consent live in SharedPreferences on the device.
          Disable Auto Backup so personal data cannot leave the device (spec
          non-goal: no cloud sync or upload of personal data). -->

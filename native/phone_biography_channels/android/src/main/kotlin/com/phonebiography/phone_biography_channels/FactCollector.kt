@@ -1,5 +1,6 @@
 package com.phonebiography.phone_biography_channels
 
+import android.app.Activity
 import android.app.AppOpsManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -39,13 +40,17 @@ import java.util.concurrent.TimeUnit
  * The channel itself is registered by [PhoneBiographyChannelsPlugin] on every
  * engine, so this class is only the handler.
  */
-class FactCollector(private val context: Context) : MethodChannel.MethodCallHandler {
+class FactCollector(
+    private val context: Context,
+    private val activityProvider: () -> Activity?,
+) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.phonebiography/facts"
         private const val ARG_DAY_KEY = "dayKey"
         private const val METHOD_COLLECT_DAY_FACTS = "collectDayFacts"
         private const val METHOD_HAS_USAGE_ACCESS = "hasUsageAccess"
         private const val METHOD_OPEN_USAGE_SETTINGS = "openUsageSettings"
+        private const val METHOD_OPEN_BATTERY_SETTINGS = "openBatteryOptimizationSettings"
         private const val METHOD_DEVICE_STATE = "deviceState"
         private const val MINUTES_PER_DAY = 24 * 60
     }
@@ -73,6 +78,10 @@ class FactCollector(private val context: Context) : MethodChannel.MethodCallHand
                     METHOD_HAS_USAGE_ACCESS -> result.success(hasUsageAccess())
                     METHOD_OPEN_USAGE_SETTINGS -> {
                         openUsageSettings()
+                        result.success(null)
+                    }
+                    METHOD_OPEN_BATTERY_SETTINGS -> {
+                        openBatteryOptimizationSettings()
                         result.success(null)
                     }
                     METHOD_DEVICE_STATE -> result.success(deviceState())
@@ -238,6 +247,29 @@ class FactCollector(private val context: Context) : MethodChannel.MethodCallHand
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             // Some devices have no such settings screen; nothing else to do.
+        }
+    }
+
+    /** Opens the system prompt that can exempt the nightly job from Doze. */
+    fun openBatteryOptimizationSettings() {
+        val activity = activityProvider()
+        val launch = Runnable {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            try {
+                if (activity != null) {
+                    activity.startActivity(intent)
+                } else {
+                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            } catch (_: ActivityNotFoundException) {
+                // Some devices have no such prompt; declining is always safe.
+            }
+        }
+        if (activity != null) {
+            activity.runOnUiThread(launch)
+        } else {
+            Handler(Looper.getMainLooper()).post(launch)
         }
     }
 

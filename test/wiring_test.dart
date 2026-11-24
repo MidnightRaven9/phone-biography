@@ -359,6 +359,8 @@ void main() {
           File('native/phone_biography_channels/android/src/main/kotlin/'
               'com/phonebiography/phone_biography_channels/NotificationHelper.kt')
               .readAsStringSync();
+      final manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final dartSource = File('lib/main.dart').readAsStringSync();
 
       expect(factsSource, contains('const val CHANNEL_NAME = "$factsChannelName"'));
@@ -366,6 +368,16 @@ void main() {
           contains('const val CHANNEL_NAME = "$notificationsChannelName"'));
       // The notifier must use the same shared constant, not a literal copy.
       expect(dartSource, contains('MethodChannel(notificationsChannelName)'));
+
+      // The battery shortcut and heads-up channel are native-only contracts,
+      // so their method/permission/importance names are asserted at the source
+      // boundary the Dart side cannot exercise in a widget test.
+      expect(
+        factsSource,
+        contains('METHOD_OPEN_BATTERY_SETTINGS = "openBatteryOptimizationSettings"'),
+      );
+      expect(manifest, contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
+      expect(notifier, contains('NotificationManager.IMPORTANCE_HIGH'));
     });
   });
 }

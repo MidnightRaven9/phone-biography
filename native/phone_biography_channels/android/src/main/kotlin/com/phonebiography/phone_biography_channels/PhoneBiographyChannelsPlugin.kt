@@ -25,7 +25,7 @@ class PhoneBiographyChannelsPlugin : FlutterPlugin, ActivityAware {
         val messenger = binding.binaryMessenger
         val context = binding.applicationContext
 
-        val collector = FactCollector(context)
+        val collector = FactCollector(context) { activity }
         factCollector = collector
         factChannel = MethodChannel(messenger, FactCollector.CHANNEL_NAME).also {
             it.setMethodCallHandler(collector)
