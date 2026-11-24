@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/settings_store.dart';
+
 /// Warns before the owner allows the model download over mobile data.
 ///
 /// Returns `true` only for the explicit **Use mobile data** action. Cancelling
@@ -26,4 +28,25 @@ Future<bool> confirmMobileData(BuildContext context) async {
     ),
   );
   return confirmed ?? false;
+}
+
+/// Persists the owner's network choice, warning before the first switch to
+/// any network.
+///
+/// The warning is shown on every attempt to select [anyNetwork] while
+/// [currentValue] is false. Cancelling leaves storage and the caller's UI
+/// unchanged; Wi-Fi only saves false without a dialog. [onSaved] runs only
+/// after a successful write so each page can refresh its chip selection.
+Future<void> updateNetworkChoice(
+  BuildContext context, {
+  required SettingsStore settings,
+  required bool currentValue,
+  required bool anyNetwork,
+  required ValueChanged<bool> onSaved,
+}) async {
+  if (anyNetwork && !currentValue && !await confirmMobileData(context)) {
+    return;
+  }
+  await settings.saveDownloadOnAnyNetwork(anyNetwork);
+  onSaved(anyNetwork);
 }

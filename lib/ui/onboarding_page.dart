@@ -68,17 +68,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
     });
   }
 
-  /// Persists the network choice. The warning is shown on every attempt to
-  /// switch from Wi-Fi only until the owner confirms; cancelling leaves both
-  /// the stored value and the chip on Wi-Fi only.
-  Future<void> _setNetwork(bool anyNetwork) async {
-    if (anyNetwork && !_anyNetwork && !await confirmMobileData(context)) {
-      return;
-    }
-    await widget.settings.saveDownloadOnAnyNetwork(anyNetwork);
-    if (!mounted) return;
-    setState(() => _anyNetwork = anyNetwork);
-  }
+  Future<void> _setNetwork(bool anyNetwork) => updateNetworkChoice(
+        context,
+        settings: widget.settings,
+        currentValue: _anyNetwork,
+        anyNetwork: anyNetwork,
+        onSaved: (value) {
+          if (!mounted) return;
+          setState(() => _anyNetwork = value);
+        },
+      );
 
   Future<void> _openUsageSettings() async {
     setState(() => _busy = true);
