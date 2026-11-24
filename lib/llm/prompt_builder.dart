@@ -9,6 +9,14 @@ import 'package:phone_biography/domain/tone.dart';
 /// [facts] supplied here may be used: they are already sanitized, so no clock
 /// time, place name or address is ever shown to the model.
 String buildStoryPrompt({required SanitizedFacts facts, required Tone tone}) {
+  // Only narrative counts decide whether the day was quiet. Light, phase and
+  // battery are context the phone always observes, even on a silent day.
+  final quietDay = facts.pickups == 0 &&
+      facts.screenOnMinutes == 0 &&
+      facts.screenOffMinutes == 0 &&
+      facts.faceDownMinutes == 0 &&
+      facts.movingMinutes == 0;
+
   return [
     'You are the phone telling the story of your own day in the first person.',
     'Speak as I, the phone: notice small physical details and admit what you cannot know.',
@@ -25,6 +33,10 @@ String buildStoryPrompt({required SanitizedFacts facts, required Tone tone}) {
     '- busiest phase of the day: ${_phaseLabel(facts.busiestPhase)}',
     '- battery bucket (0 empty, 3 full): ${facts.batteryBucket}',
     '',
+    if (quietDay) ...[
+      'Almost nothing was recorded today; write about the quiet.',
+      '',
+    ],
     'Hard rules:',
     '- Use only these facts: never invent people, events, numbers or details.',
     '- no exact clock times or times of day more precise than the rough phase above.',

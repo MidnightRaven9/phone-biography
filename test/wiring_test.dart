@@ -112,12 +112,13 @@ void main() {
       expectedNotifications: 0,
     ),
     _Case(
-      name: 'a null story skips quietly with no notification or write',
+      name: 'a sparse day now saves and notifies',
       clock: () => DateTime(2026, 11, 23, 22),
       sparse: true,
-      expectedEngineCalls: 0,
-      expectedSaves: 0,
-      expectedNotifications: 0,
+      engineResponses: <String>[_validResponse()],
+      expectedEngineCalls: 1,
+      expectedSaves: 1,
+      expectedNotifications: 1,
     ),
     _Case(
       name: 'a due day saves the story and then notifies',

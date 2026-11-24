@@ -47,17 +47,17 @@ void main() {
     expect(engine.calls, 2);
   });
 
-  test('too few facts produce no story without calling the engine', () async {
-    final engine = FakeTextEngine(responses: ['anything']);
-    expect(
-      await StoryGenerator(engine).generate(
-        facts: sparseFacts(),
-        tone: Tone.honest,
-        now: DateTime(2026),
-      ),
-      isNull,
+  test('a zero-fact day still generates a story', () async {
+    final engine = FakeTextEngine(responses: [validResponse()]);
+    final story = await StoryGenerator(engine).generate(
+      facts: allZeroFacts(),
+      tone: Tone.honest,
+      now: DateTime(2026, 11, 23),
     );
-    expect(engine.calls, 0);
+
+    expect(story, isNotNull);
+    expect(engine.calls, 1);
+    expect(story!.dayKey, '2026-11-23');
   });
 
   test('a valid response becomes a story split on the first blank line', () async {

@@ -20,8 +20,9 @@ typedef StoryValidator = ValidationResult Function(String text);
 
 /// Turns one local day of facts into at most one validated story.
 ///
-/// A quiet day, two rejected generations or any engine failure all mean "no
-/// story tonight": the caller shows its empty state rather than an error.
+/// Every day gets an attempt, quiet ones included. Two rejected generations or
+/// any engine failure mean "no story tonight": the caller shows its empty
+/// state rather than an error.
 class StoryGenerator {
   StoryGenerator(this.engine, {this.validate = validateStory});
 
@@ -33,8 +34,6 @@ class StoryGenerator {
     required Tone tone,
     required DateTime now,
   }) async {
-    if (!facts.hasEnoughFacts) return null;
-
     final prompt = buildStoryPrompt(
       facts: sanitizeFacts(facts),
       tone: tone,
