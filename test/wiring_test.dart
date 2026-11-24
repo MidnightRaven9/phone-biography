@@ -378,6 +378,12 @@ void main() {
       );
       expect(manifest, contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS'));
       expect(notifier, contains('NotificationManager.IMPORTANCE_HIGH'));
+
+      // Android never raises an existing channel's importance, so installed
+      // apps need a fresh high-importance ID. The old channel is left alone.
+      expect(notifier, contains('CHANNEL_ID = "phone_biography_stories_high"'));
+      expect(notifier, isNot(contains('"phone_biography_stories"')));
+      expect(notifier, isNot(contains('deleteNotificationChannel')));
     });
   });
 }

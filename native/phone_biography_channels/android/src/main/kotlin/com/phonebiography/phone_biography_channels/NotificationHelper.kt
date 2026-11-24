@@ -32,7 +32,8 @@ class NotificationHelper(
 ) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.phonebiography/notifications"
-        private const val CHANNEL_ID = "phone_biography_stories"
+        // Fresh ID for upgrades: Android cannot raise the old channel's importance.
+        private const val CHANNEL_ID = "phone_biography_stories_high"
         private const val CHANNEL_NAME_VISIBLE = "Stories"
         private const val NOTIFICATION_ID = 1
         private const val REQUEST_CODE_NOTIFICATIONS = 42
