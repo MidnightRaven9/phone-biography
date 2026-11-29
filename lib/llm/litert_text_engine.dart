@@ -8,11 +8,11 @@ import 'package:flutter_edge_ai/flutter_edge_ai.dart'
         InferenceModel,
         InferenceModelSession,
         Message,
-        ModelFileType,
-        ModelType;
+        ModelFileType;
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
     show LiteRtLmEngine;
 
+import '../config/model_config.dart';
 import 'model_manager.dart';
 import 'story_generator.dart';
 
@@ -88,7 +88,7 @@ class LiteRTTextEngine implements TextEngine {
     }
 
     await FlutterEdgeAi.installModel(
-      modelType: ModelType.qwen3,
+      modelType: ModelConfig.modelType,
       fileType: ModelFileType.litertlm,
     ).fromFile(path).install();
     return FlutterEdgeAi.getActiveModel();
