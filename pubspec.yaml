@@ -41,6 +41,10 @@ dependencies:
   http: ^1.6.0
   workmanager: ^0.10.10
   shared_preferences: ^2.5.6
+  # Task 2: platform secure storage for the OpenRouter API key. The key must
+  # never touch SharedPreferences; flutter_secure_storage backs it with the
+  # Android KeyStore (v11 uses its own Keystore-backed AES-GCM cipher storage).
+  flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
   gal: ^3.0.1
   material_ui: ^1.11.1
