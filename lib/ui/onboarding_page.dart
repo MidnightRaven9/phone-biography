@@ -122,8 +122,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Every night your phone writes a short, first-person story '
-                'about its day. It all happens on this device.',
+                'Every night your phone gathers a few rough details about its '
+                'day and turns them into a short, first-person story. Writing '
+                'happens online.',
               ),
               const SizedBox(height: 12),
               const Text(

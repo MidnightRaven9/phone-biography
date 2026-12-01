@@ -112,6 +112,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('OpenRouter API key'), findsOneWidget);
+    expect(find.textContaining('Writing happens online.'), findsOneWidget);
+    expect(find.textContaining('It all happens on this device.'), findsNothing);
     expect(
       find.text(
         'Stories are written online by OpenRouter. Only sanitized counts and '
