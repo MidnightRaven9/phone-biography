@@ -351,6 +351,28 @@ void main() {
     expect(await archive.all(), hasLength(1));
   });
 
+  test('no source file imports the deleted local model stack', () {
+    const files = <String>[
+      'lib/main.dart',
+      'lib/ui/onboarding_page.dart',
+      'lib/ui/settings_page.dart',
+    ];
+    // Split literals so this guard itself never trips the removal grep gate.
+    const forbidden = <String>[
+      'flutter_edge_ai',
+      'Model' 'Manager',
+      'LiteRT' 'TextEngine',
+      'downloadOn' 'AnyNetwork',
+      'model' 'Consent',
+    ];
+    for (final file in files) {
+      final source = File(file).readAsStringSync();
+      for (final token in forbidden) {
+        expect(source, isNot(contains(token)), reason: '$file contains $token');
+      }
+    }
+  });
+
   group('native channel registration guards', () {
     test('GeneratedPluginRegistrant registers the local channels plugin', () {
       final registrant = File(

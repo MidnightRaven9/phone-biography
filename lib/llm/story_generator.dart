@@ -10,8 +10,8 @@ const Duration storyGenerationTimeout = Duration(seconds: 90);
 
 /// Anything that can turn a prompt into generated text.
 ///
-/// The on-device [LiteRTTextEngine] and the test-only `FakeTextEngine` both
-/// implement this contract, so orchestration never touches native inference.
+/// The OpenRouter engine and the test-only `FakeTextEngine` both implement this
+/// contract, so orchestration never touches the network or a native engine.
 abstract class TextEngine {
   Future<String> generate(String prompt, {required Duration timeout});
 }

@@ -1,10 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Required for the one-time, consented model artifact download. Flutter's
-         template declares this only in the debug/profile manifests, so release
-         builds need it here explicitly. -->
+    <!-- Required for OpenRouter story generation. Flutter's template declares
+         this only in the debug/profile manifests, so release builds need it
+         here explicitly. -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Required to read the active network's transport in deviceState() so the
-         nightly gate and the model download can tell Wi-Fi from cellular. -->
+    <!-- Required to read the active network's transport in deviceState() for
+         the nightly gate. The legacy device-state channel no longer gates a
+         model download. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Coarse usage stats are read only while the app is open, after the user
          grants usage access in system settings. No timed events are stored. -->
@@ -15,9 +16,10 @@
     <!-- Settings can open the system prompt to exempt the nightly job from Doze.
          Declining is safe; no automatic exemption is requested. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
-    <!-- Stories, tone, and consent live in SharedPreferences on the device.
-         Disable Auto Backup so personal data cannot leave the device (spec
-         non-goal: no cloud sync or upload of personal data). -->
+    <!-- Stories and settings live in SharedPreferences on the device, and the
+         API key lives in Keystore-backed secure storage. Disable Auto Backup so
+         this local data cannot be copied off the device. The only personal data
+         that leaves is the sanitized facts sent to OpenRouter for generation. -->
     <application
         android:allowBackup="false"
         android:label="phone_biography"
