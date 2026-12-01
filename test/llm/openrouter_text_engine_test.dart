@@ -130,6 +130,52 @@ void main() {
     }
   });
 
+  test('engine decodes UTF-8 story text from raw bytes', () async {
+    const content = '“quoted” — dash';
+    final engine = OpenRouterTextEngine(
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(_response(content)),
+          200,
+          headers: const {'content-type': 'application/json'},
+        ),
+      ),
+      credentials: ApiCredentialStore(
+        store: InMemorySecureStore()
+          ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+      ),
+    );
+
+    expect(
+      await engine.generate('prompt', timeout: const Duration(seconds: 90)),
+      content,
+    );
+  });
+
+  test('engine decodes UTF-8 regardless of the declared charset', () async {
+    const content = '“quoted” — dash';
+    final engine = OpenRouterTextEngine(
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(_response(content)),
+          200,
+          // JSON is UTF-8 by definition (RFC 8259); a stale charset parameter
+          // must not corrupt the story text.
+          headers: const {'content-type': 'application/json; charset=latin1'},
+        ),
+      ),
+      credentials: ApiCredentialStore(
+        store: InMemorySecureStore()
+          ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+      ),
+    );
+
+    expect(
+      await engine.generate('prompt', timeout: const Duration(seconds: 90)),
+      content,
+    );
+  });
+
   test('engine enforces the supplied timeout', () async {
     final completer = Completer<http.Response>();
     final engine = OpenRouterTextEngine(

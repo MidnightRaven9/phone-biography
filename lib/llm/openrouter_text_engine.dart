@@ -70,7 +70,7 @@ class OpenRouterTextEngine implements TextEngine {
       throw OpenRouterRequestException(response.statusCode, response.body);
     }
 
-    final decoded = jsonDecode(response.body);
+    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('OpenRouter response is not an object');
     }
