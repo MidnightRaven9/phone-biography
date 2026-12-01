@@ -1,25 +1,30 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api_credential_store.dart';
 import '../data/method_channel_fact_source.dart';
 import '../data/settings_store.dart';
 import '../domain/tone.dart';
-import 'mobile_data_confirmation.dart';
 
-/// First-run screen: explains usage access, lets the owner choose the
-/// narrator's voice, and records an explicit model-download answer.
+/// First-run screen: explains the online story service, takes the owner's
+/// OpenRouter API key, lets the owner pick the narrator's voice and records
+/// onboarding completion.
 ///
-/// No download is started here. Task 12 owns the actual download; this page
-/// only persists the consent decision that authorises it.
+/// No local model is involved: stories are written online by OpenRouter, so
+/// the only thing the owner supplies here is the API key. Continue stays
+/// disabled until a key is available — either saved from a previous run or
+/// typed into the field.
 class OnboardingPage extends StatefulWidget {
   const OnboardingPage({
     required this.settings,
     required this.factSource,
+    required this.credentials,
     required this.onFinished,
     super.key,
   });
 
   final SettingsStore settings;
   final MethodChannelFactSource factSource;
+  final ApiCredentialStore credentials;
   final VoidCallback onFinished;
 
   @override
@@ -28,28 +33,38 @@ class OnboardingPage extends StatefulWidget {
 
 class _OnboardingPageState extends State<OnboardingPage> {
   late Tone _tone;
-  bool _consent = false;
-  bool _consentAnswered = false;
-  bool _anyNetwork = false;
   bool _busy = false;
+  bool _obscureKey = true;
+  bool _hasSavedKey = false;
+  final TextEditingController _apiKeyController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _tone = SettingsStore.defaultTone;
-    _consentAnswered = widget.settings.hasModelConsentAnswer;
+    _apiKeyController.addListener(_onApiKeyChanged);
     _load();
+  }
+
+  void _onApiKeyChanged() {
+    // The Continue button's enabled state derives from the controller text,
+    // so every edit must rebuild the page.
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _apiKeyController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
-    final consent = await widget.settings.loadModelConsent();
-    final anyNetwork = await widget.settings.loadDownloadOnAnyNetwork();
+    final key = await widget.credentials.loadKey();
     if (!mounted) return;
     setState(() {
       _tone = tone;
-      _consent = consent;
-      _anyNetwork = anyNetwork;
+      _hasSavedKey = key != null;
     });
   }
 
@@ -58,26 +73,6 @@ class _OnboardingPageState extends State<OnboardingPage> {
     if (!mounted) return;
     setState(() => _tone = tone);
   }
-
-  Future<void> _setConsent(bool consent) async {
-    await widget.settings.saveModelConsent(consent);
-    if (!mounted) return;
-    setState(() {
-      _consent = consent;
-      _consentAnswered = true;
-    });
-  }
-
-  Future<void> _setNetwork(bool anyNetwork) => updateNetworkChoice(
-        context,
-        settings: widget.settings,
-        currentValue: _anyNetwork,
-        anyNetwork: anyNetwork,
-        onSaved: (value) {
-          if (!mounted) return;
-          setState(() => _anyNetwork = value);
-        },
-      );
 
   Future<void> _openUsageSettings() async {
     setState(() => _busy = true);
@@ -88,20 +83,26 @@ class _OnboardingPageState extends State<OnboardingPage> {
     }
   }
 
-  /// Persists the completion flag before handing control back to the shell.
-  ///
-  /// Task 12 gates both routing and the one-time model download on
-  /// `onboardingComplete && consentAnswered`, so pressing Continue is what
-  /// makes the app leave onboarding — answering the consent chip alone is not.
+  /// Persists the trimmed key when present, then marks onboarding complete
+  /// before handing control back to the shell.
   Future<void> _finish() async {
     setState(() => _busy = true);
     try {
+      final key = _apiKeyController.text.trim();
+      if (key.isNotEmpty) {
+        await widget.credentials.saveKey(key);
+      }
       await widget.settings.saveOnboardingComplete(true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
     widget.onFinished();
   }
+
+  /// Continue unlocks with a saved key or a freshly typed key; it stays
+  /// disabled only when both are absent.
+  bool get _canContinue =>
+      _hasSavedKey || _apiKeyController.text.trim().isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -150,49 +151,33 @@ class _OnboardingPageState extends State<OnboardingPage> {
               _ToneSelector(tone: _tone, onChanged: _setTone),
               const SizedBox(height: 12),
               const Text(
-                'Writing model',
+                'Story service',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
               const Text(
-                'A small on-device model writes the stories (about 500 MB). '
-                'It downloads only with your consent; choose the network below.',
+                'Stories are written online by OpenRouter. Only sanitized '
+                'counts and rough context are sent. Your API key stays on '
+                'this device.',
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  ChoiceChip(
-                    label: const Text('Allow download'),
-                    selected: _consentAnswered && _consent,
-                    onSelected: (_) => _setConsent(true),
+              TextField(
+                controller: _apiKeyController,
+                obscureText: _obscureKey,
+                decoration: InputDecoration(
+                  labelText: 'OpenRouter API key',
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscureKey ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () =>
+                        setState(() => _obscureKey = !_obscureKey),
                   ),
-                  ChoiceChip(
-                    label: const Text('Skip download'),
-                    selected: _consentAnswered && !_consent,
-                    onSelected: (_) => _setConsent(false),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  ChoiceChip(
-                    label: const Text('Wi-Fi only'),
-                    selected: !_anyNetwork,
-                    onSelected: (_) => _setNetwork(false),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Any network'),
-                    selected: _anyNetwork,
-                    onSelected: (_) => _setNetwork(true),
-                  ),
-                ],
+                ),
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: !_consentAnswered || _busy ? null : _finish,
+                onPressed: (_canContinue && !_busy) ? _finish : null,
                 icon: const Icon(Icons.arrow_forward),
                 label: const Text('Continue'),
               ),

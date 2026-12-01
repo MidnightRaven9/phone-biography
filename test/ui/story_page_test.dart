@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phone_biography/config/app_config.dart';
+import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/method_channel_fact_source.dart';
 import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
@@ -13,6 +14,7 @@ import 'package:phone_biography/ui/story_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fact_fixtures.dart';
+import '../helpers/in_memory_secure_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -94,92 +96,56 @@ void main() {
     expect(rewrites, 1);
   });
 
-  testWidgets('onboarding requires an explicit consent answer before continuing',
-      (tester) async {
+  testWidgets('onboarding requires an API key before continuing', (tester) async {
     final store = await freshStore();
+    final credentials = ApiCredentialStore(store: InMemorySecureStore());
     var finished = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: OnboardingPage(
-          settings: store,
-          factSource: MethodChannelFactSource(),
-          onFinished: () => finished++,
-        ),
+
+    await tester.pumpWidget(MaterialApp(
+      home: OnboardingPage(
+        settings: store,
+        factSource: MethodChannelFactSource(),
+        credentials: credentials,
+        onFinished: () => finished++,
       ),
-    );
+    ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Open usage settings'), findsOneWidget);
-    expect(find.text('Allow download'), findsOneWidget);
-    expect(find.text('Skip download'), findsOneWidget);
-
-    await tester.scrollUntilVisible(find.text('Continue'), 200);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(finished, 0);
-
-    await tester.tap(find.text('Allow download'));
-    await tester.pumpAndSettle();
-    expect(await store.loadModelConsent(), isTrue);
-
-    await tester.scrollUntilVisible(find.text('Continue'), 200);
-    await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
-    expect(finished, 1);
-    expect(await store.loadOnboardingComplete(), isTrue);
-    expect(await store.isOnboarded, isTrue);
-  });
-
-  testWidgets('onboarding warns before storing an any-network choice',
-      (tester) async {
-    final store = await freshStore();
-    await tester.pumpWidget(
-      MaterialApp(
-        home: OnboardingPage(
-          settings: store,
-          factSource: MethodChannelFactSource(),
-          onFinished: () {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Wi-Fi only'), findsOneWidget);
-    expect(find.text('Any network'), findsOneWidget);
-
-    await tester.tap(find.text('Wi-Fi only'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsNothing);
-    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
-
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsOneWidget);
+    expect(find.text('OpenRouter API key'), findsOneWidget);
     expect(
       find.text(
-        'Downloading the writing model uses about 500 MB and may incur '
-        'carrier charges. Wi-Fi is recommended.',
+        'Stories are written online by OpenRouter. Only sanitized counts and '
+        'rough context are sent. Your API key stays on this device.',
       ),
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Cancel'));
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
+    expect(finished, 0);
 
-    // Cancelling does not consume the warning: the next attempt asks again.
-    await tester.tap(find.text('Any network'));
+    await tester.enterText(find.byType(TextField), 'sk-onboarding');
     await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsOneWidget);
-    await tester.tap(find.text('Use mobile data'));
+    await tester.scrollUntilVisible(
+      find.text('Continue'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
-    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
 
-    // Once stored, the choice is not re-warned.
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsNothing);
-    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
+    expect(finished, 1);
+    expect(await credentials.loadKey(), 'sk-onboarding');
+    expect(await store.loadOnboardingComplete(), isTrue);
   });
 
   testWidgets('onboarding tone selector persists the chosen voice',
@@ -190,7 +156,8 @@ void main() {
         home: OnboardingPage(
           settings: store,
           factSource: MethodChannelFactSource(),
-          onFinished: () {},
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          onFinished: () => {},
         ),
       ),
     );
@@ -219,7 +186,8 @@ void main() {
         home: OnboardingPage(
           settings: await freshStore(),
           factSource: MethodChannelFactSource(),
-          onFinished: () {},
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          onFinished: () => {},
         ),
       ),
     );
@@ -230,54 +198,58 @@ void main() {
     expect(calls.map((call) => call.method), contains('openUsageSettings'));
   });
 
-  testWidgets(
-      'settings changes tone, toggles consent, deletes model and lists archive',
-      (tester) async {
+  testWidgets('settings replaces and removes the API key', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     final store = SettingsStore(prefs);
-    final archive = StoryArchive(prefs);
-    await archive.save(story('2026-11-23', 'first body'));
-    await archive.save(story('2026-11-24', 'second body'));
-    var deletes = 0;
+    final credentials = ApiCredentialStore(
+      store: InMemorySecureStore()
+        ..values[ApiCredentialStore.apiKeyKey] = 'sk-old',
+    );
+    var removed = 0;
 
     await tester.pumpWidget(
       MaterialApp(
         home: SettingsPage(
           settings: store,
-          archive: archive,
-          onDeleteModel: () async {
-            deletes++;
-          },
+          archive: StoryArchive(prefs),
+          credentials: credentials,
           hasUsageAccess: () async => true,
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {
+            removed++;
+          },
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Model download consent'), findsOneWidget);
+    expect(find.text('Story service'), findsOneWidget);
+    expect(find.text('API key saved'), findsOneWidget);
 
-    await tester.tap(find.text('funny'));
+    await tester.enterText(find.byType(TextField), 'sk-new');
+    await tester.scrollUntilVisible(
+      find.text('Save key'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Save key'));
     await tester.pumpAndSettle();
-    expect(await store.loadTone(), Tone.funny);
+    expect(await credentials.loadKey(), 'sk-new');
 
-    await tester.tap(find.byType(Switch));
+    await tester.scrollUntilVisible(
+      find.text('Remove key'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Remove key'));
     await tester.pumpAndSettle();
-    expect(await store.loadModelConsent(), isTrue);
-
-    // The usage-access and battery sections push this button below the fold.
-    await tester.scrollUntilVisible(find.text('Delete model'), 200);
-    await tester.tap(find.text('Delete model'));
-    await tester.pumpAndSettle();
-    expect(deletes, 1);
-
-    // The usage-access and battery sections push the archive below the fold;
-    // scroll each entry into view before asserting it is listed.
-    await tester.scrollUntilVisible(find.text('2026-11-23'), 200);
-    expect(find.text('2026-11-23'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('2026-11-24'), 200);
-    expect(find.text('2026-11-24'), findsOneWidget);
+    expect(await credentials.loadKey(), isNull);
+    expect(removed, 1);
   });
 }
 

@@ -1,31 +1,28 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api_credential_store.dart';
 import '../data/settings_store.dart';
 import '../data/story_archive.dart';
 import '../domain/story.dart';
 import '../domain/tone.dart';
-import 'mobile_data_confirmation.dart';
 
-/// Change the narrator voice and consent, remove the downloaded model, and
+/// Change the narrator voice, manage the online story service API key, and
 /// browse stories kept in the local-only archive.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     required this.settings,
     required this.archive,
-    required this.onDeleteModel,
+    required this.credentials,
     required this.hasUsageAccess,
     required this.openUsageSettings,
     required this.openBatteryOptimizationSettings,
-    this.onNetworkChoiceChanged,
+    required this.onApiKeyRemoved,
     super.key,
   });
 
   final SettingsStore settings;
   final StoryArchive archive;
-
-  /// Seam for model deletion. Task 12 injects
-  /// `ModelManager.deleteModel`; tests inject a counter.
-  final Future<void> Function() onDeleteModel;
+  final ApiCredentialStore credentials;
 
   /// Usage-access status is sampled fresh because the system screen may have
   /// been left open when the owner returns to the app.
@@ -36,9 +33,9 @@ class SettingsPage extends StatefulWidget {
   /// never disables story generation.
   final Future<void> Function() openBatteryOptimizationSettings;
 
-  /// Notifies the app shell after a network choice was persisted, so the
-  /// download gate can be refreshed in this session rather than at next boot.
-  final VoidCallback? onNetworkChoiceChanged;
+  /// Notifies the app shell after the owner removed the API key, so the shell
+  /// can drop back into key setup without crashing.
+  final Future<void> Function() onApiKeyRemoved;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -47,10 +44,11 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage>
     with WidgetsBindingObserver {
   late Tone _tone;
-  bool _consent = false;
-  bool _anyNetwork = false;
   bool _usageAccess = false;
   bool _busy = false;
+  bool _obscureKey = true;
+  bool _hasSavedKey = false;
+  final TextEditingController _apiKeyController = TextEditingController();
   List<Story> _stories = const <Story>[];
 
   @override
@@ -58,13 +56,21 @@ class _SettingsPageState extends State<SettingsPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tone = SettingsStore.defaultTone;
+    _apiKeyController.addListener(_onApiKeyChanged);
     _load();
     _loadArchive();
+  }
+
+  void _onApiKeyChanged() {
+    // The Save/Remove key controls derive from the controller text, so every
+    // edit must rebuild the page.
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _apiKeyController.dispose();
     super.dispose();
   }
 
@@ -77,13 +83,11 @@ class _SettingsPageState extends State<SettingsPage>
 
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
-    final consent = await widget.settings.loadModelConsent();
-    final anyNetwork = await widget.settings.loadDownloadOnAnyNetwork();
+    final key = await widget.credentials.loadKey();
     if (!mounted) return;
     setState(() {
       _tone = tone;
-      _consent = consent;
-      _anyNetwork = anyNetwork;
+      _hasSavedKey = key != null;
     });
     await _loadUsageAccess();
   }
@@ -127,29 +131,27 @@ class _SettingsPageState extends State<SettingsPage>
     setState(() => _tone = tone);
   }
 
-  Future<void> _setConsent(bool consent) async {
-    await widget.settings.saveModelConsent(consent);
-    if (!mounted) return;
-    setState(() => _consent = consent);
+  Future<void> _saveKey() async {
+    final key = _apiKeyController.text.trim();
+    if (key.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.credentials.saveKey(key);
+      if (!mounted) return;
+      setState(() => _hasSavedKey = true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  Future<void> _setNetwork(bool anyNetwork) => updateNetworkChoice(
-        context,
-        settings: widget.settings,
-        currentValue: _anyNetwork,
-        anyNetwork: anyNetwork,
-        onSaved: (value) {
-          if (!mounted) return;
-          setState(() => _anyNetwork = value);
-          widget.onNetworkChoiceChanged?.call();
-        },
-      );
-
-  Future<void> _deleteModel() async {
+  Future<void> _removeKey() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.onDeleteModel();
+      await widget.credentials.clearKey();
+      if (!mounted) return;
+      setState(() => _hasSavedKey = false);
+      await widget.onApiKeyRemoved();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -199,42 +201,46 @@ class _SettingsPageState extends State<SettingsPage>
             _ToneSelector(tone: _tone, onChanged: _setTone),
             const Divider(height: 32),
             const Text(
-              'Model',
+              'Story service',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
-            SwitchListTile(
-              title: const Text('Model download consent'),
-              subtitle: const Text(
-                'The on-device writing model is only downloaded after you '
-                'agree. Choose the network below.',
+            const SizedBox(height: 8),
+            Text(_hasSavedKey ? 'API key saved' : 'No API key saved'),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _apiKeyController,
+              obscureText: _obscureKey,
+              decoration: InputDecoration(
+                labelText: 'OpenRouter API key',
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureKey ? Icons.visibility : Icons.visibility_off,
+                  ),
+                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
+                ),
               ),
-              value: _consent,
-              onChanged: _setConsent,
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: <Widget>[
-                ChoiceChip(
-                  label: const Text('Wi-Fi only'),
-                  selected: !_anyNetwork,
-                  onSelected: (_) => _setNetwork(false),
-                ),
-                ChoiceChip(
-                  label: const Text('Any network'),
-                  selected: _anyNetwork,
-                  onSelected: (_) => _setNetwork(true),
-                ),
-              ],
-            ),
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
-                onPressed: _busy ? null : _deleteModel,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete model'),
+                onPressed: (_busy || _apiKeyController.text.trim().isEmpty)
+                    ? null
+                    : _saveKey,
+                icon: const Icon(Icons.save),
+                label: const Text('Save key'),
               ),
             ),
+            if (_hasSavedKey) ...<Widget>[
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: _busy ? null : _removeKey,
+                  child: const Text('Remove key'),
+                ),
+              ),
+            ],
             const Divider(height: 32),
             const Text(
               'Past stories',

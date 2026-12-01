@@ -1,43 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phone_biography/config/model_config.dart';
+import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
-import 'package:phone_biography/llm/model_manager.dart';
 import 'package:phone_biography/main.dart';
 import 'package:phone_biography/ui/settings_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Byte source that is never reached by the shell-level gate test.
-class _UnusedDownloadClient implements DownloadClient {
-  const _UnusedDownloadClient();
-
-  @override
-  Stream<List<int>> download(String url, {int resumeFrom = 0}) async* {}
-}
-
-/// Counts download starts without touching the filesystem or network, so a
-/// test can observe the shell's cached network predicate flipping in-session.
-class _DownloadProbeManager extends ModelManager {
-  _DownloadProbeManager()
-      : super(
-          client: const _UnusedDownloadClient(),
-          canDownload: () => true,
-          sha256: ModelConfig.modelSha256,
-        );
-
-  int downloadStarts = 0;
-
-  @override
-  Future<ModelStatus> checkSupport() async => ModelStatus.notDownloaded;
-
-  @override
-  Stream<double> download() async* {
-    downloadStarts++;
-    yield 1.0;
-  }
-}
+import '../helpers/in_memory_secure_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +16,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       SettingsStore.onboardingCompleteKey: true,
-      SettingsStore.modelConsentKey: false,
     });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -83,7 +53,14 @@ void main() {
   });
 
   testWidgets('story page gear opens settings', (tester) async {
-    await tester.pumpWidget(const PhoneBiographyApp());
+    await tester.pumpWidget(
+      PhoneBiographyApp(
+        credentials: ApiCredentialStore(
+          store: InMemorySecureStore()
+            ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Tonight'), findsOneWidget);
 
@@ -94,77 +71,50 @@ void main() {
     expect(find.text('Open usage settings'), findsOneWidget);
   });
 
-  testWidgets('settings warns before allowing any-network downloads',
-      (tester) async {
-    final store = SettingsStore(await SharedPreferences.getInstance());
-
-    await tester.pumpWidget(const PhoneBiographyApp());
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
-
-    // The persistent usage-access section must survive the new choice row.
-    expect(find.text('Usage access'), findsOneWidget);
-    expect(find.text('Open usage settings'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Any network'), 200);
-    expect(find.text('Wi-Fi only'), findsOneWidget);
-    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
-
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsOneWidget);
-
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
-
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Use mobile data'));
-    await tester.pumpAndSettle();
-    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
-
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsNothing);
-    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
-  });
-
-  testWidgets('a Settings network choice starts the download without a restart',
+  testWidgets('an upgraded install without a key returns to key setup',
       (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       SettingsStore.onboardingCompleteKey: true,
-      SettingsStore.modelConsentKey: true,
-      SettingsStore.downloadOnAnyNetworkKey: false,
     });
-    final store = SettingsStore(await SharedPreferences.getInstance());
-    final manager = _DownloadProbeManager();
-
-    await tester.pumpWidget(PhoneBiographyApp(
-      settings: store,
-      modelManager: manager,
-      // Stay on cellular: only the stored opt-in may open the byte stream.
-      deviceState: () async => <String, dynamic>{'isWifi': false},
-    ));
+    await tester.pumpWidget(
+      PhoneBiographyApp(
+        credentials: ApiCredentialStore(store: InMemorySecureStore()),
+      ),
+    );
     await tester.pumpAndSettle();
 
-    expect(await store.loadDownloadOnAnyNetwork(), isFalse);
-    expect(manager.downloadStarts, 0);
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('Tonight'), findsNothing);
+  });
+
+  testWidgets('removing the key in Settings returns to key setup', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      SettingsStore.onboardingCompleteKey: true,
+    });
+    final credentials = ApiCredentialStore(
+      store: InMemorySecureStore()
+        ..values[ApiCredentialStore.apiKeyKey] = 'sk-remove-me',
+    );
+
+    await tester.pumpWidget(PhoneBiographyApp(credentials: credentials));
+    await tester.pumpAndSettle();
+    expect(find.text('Tonight'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Any network'), 200);
-    await tester.tap(find.text('Any network'));
-    await tester.pumpAndSettle();
-    expect(find.text('Use mobile data?'), findsOneWidget);
-    await tester.tap(find.text('Use mobile data'));
+    await tester.scrollUntilVisible(
+      find.text('Remove key'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Remove key'));
     await tester.pumpAndSettle();
 
-    expect(await store.loadDownloadOnAnyNetwork(), isTrue);
-    // The shell refreshed its cached predicate via onNetworkChoiceChanged and
-    // re-entered the download flow while this same widget tree was alive.
-    expect(manager.downloadStarts, 1);
+    expect(await credentials.loadKey(), isNull);
+    expect(find.text('Welcome'), findsOneWidget);
   });
 
   testWidgets('settings page offers a usage access entry after onboarding',
@@ -177,10 +127,11 @@ void main() {
         home: SettingsPage(
           settings: SettingsStore(prefs),
           archive: StoryArchive(prefs),
-          onDeleteModel: () async {},
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
           hasUsageAccess: () async => false,
           openUsageSettings: () async => opened++,
           openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
         ),
       ),
     );
@@ -205,10 +156,11 @@ void main() {
         home: SettingsPage(
           settings: SettingsStore(prefs),
           archive: StoryArchive(prefs),
-          onDeleteModel: () async {},
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
           hasUsageAccess: () async => true,
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async => opened++,
+          onApiKeyRemoved: () async {},
         ),
       ),
     );

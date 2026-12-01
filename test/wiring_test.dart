@@ -169,6 +169,7 @@ void main() {
         generator: StoryGenerator(engine),
         notifier: notifier,
         clock: testCase.clock,
+        hasApiKey: true,
       );
 
       expect(engine.calls, testCase.expectedEngineCalls);
@@ -183,6 +184,27 @@ void main() {
       }
     });
   }
+
+  test('missing API key skips generation without calling the engine', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final archive = RecordingArchive(prefs);
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: SettingsStore(prefs),
+      generator: StoryGenerator(engine),
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+      hasApiKey: false,
+    );
+
+    expect(engine.calls, 0);
+    expect(archive.events, isEmpty);
+    expect(await archive.forDay('2026-11-23'), isNull);
+  });
 
   test('generateStoryOnce saves before it notifies', () async {
     SharedPreferences.setMockInitialValues({});
@@ -200,6 +222,7 @@ void main() {
       generator: StoryGenerator(FakeTextEngine(responses: [_validResponse()])),
       notifier: notifier,
       clock: () => DateTime(2026, 11, 23, 23),
+      hasApiKey: true,
     );
 
     expect(trace, <String>['save', 'notify']);
@@ -231,6 +254,7 @@ void main() {
       generator: StoryGenerator(engine),
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);
@@ -252,6 +276,7 @@ void main() {
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 12),
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);
@@ -274,6 +299,7 @@ void main() {
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 0);
@@ -300,6 +326,7 @@ void main() {
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
+      hasApiKey: true,
     );
     expect(engine.calls, 0);
 
@@ -312,6 +339,7 @@ void main() {
       clock: () => DateTime(2026, 11, 23, 22),
       force: true,
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);

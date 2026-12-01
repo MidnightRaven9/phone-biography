@@ -1,13 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/fact_source.dart';
 import 'package:phone_biography/data/story_archive.dart';
+import 'package:phone_biography/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:phone_biography/main.dart';
-
 import 'helpers/fake_fact_source.dart';
+import 'helpers/in_memory_secure_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -52,16 +53,29 @@ void main() {
   });
 
   testWidgets('app shell renders', (tester) async {
-    await tester.pumpWidget(const PhoneBiographyApp());
+    await tester.pumpWidget(
+      PhoneBiographyApp(
+        credentials: ApiCredentialStore(
+          store: InMemorySecureStore()
+            ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+        ),
+      ),
+    );
     expect(find.byType(MaterialApp), findsOneWidget);
   });
 
   testWidgets('wired app starts on onboarding or story page', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(PhoneBiographyApp(
-      repository: FactRepository(FakeFactSource()),
-      archive: StoryArchive(await SharedPreferences.getInstance()),
-    ));
+    await tester.pumpWidget(
+      PhoneBiographyApp(
+        credentials: ApiCredentialStore(
+          store: InMemorySecureStore()
+            ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+        ),
+        repository: FactRepository(FakeFactSource()),
+        archive: StoryArchive(await SharedPreferences.getInstance()),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(Scaffold), findsWidgets);
     expect(find.text('Welcome'), findsOneWidget);
