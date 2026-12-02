@@ -11,27 +11,32 @@ import 'package:path_provider/path_provider.dart';
 class LegacyModelCleanup {
   LegacyModelCleanup({
     Future<Directory> Function()? documentsDirectory,
+    Future<Directory> Function()? supportDirectory,
     Future<Directory> Function()? cacheDirectory,
   }) : _documentsDirectory =
            documentsDirectory ?? getApplicationDocumentsDirectory,
+       _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
        _cacheDirectory = cacheDirectory ?? getApplicationCacheDirectory;
 
   final Future<Directory> Function() _documentsDirectory;
+  final Future<Directory> Function() _supportDirectory;
   final Future<Directory> Function() _cacheDirectory;
 
-  /// The legacy model artifacts and their partial downloads, under the
-  /// application documents `models` directory.
-  static const List<String> legacyModelFiles = <String>[
+  /// The model file names shared by the retired downloads and the LiteRT
+  /// delegate's compiled caches. On a real upgrade the delegate leaves files
+  /// named like `qwen3_0_6b_mixed_int4.litertlm_<hash>_<size>.xnnpack_cache`
+  /// and `..._mldrift_program_cache.bin` in the app's support and documents
+  /// directories, so a prefix match removes the artifact, its `.part` file and
+  /// every cache.
+  static const List<String> legacyModelBaseNames = <String>[
     'qwen3_0_6b_mixed_int4.litertlm',
-    'qwen3_0_6b_mixed_int4.litertlm.part',
     'LFM2.5-230M_int8.litertlm',
-    'LFM2.5-230M_int8.litertlm.part',
   ];
 
   /// The LiteRT plugin cache subtree under the application cache directory.
   static const String pluginCacheDirName = 'flutter_edge_ai';
 
-  /// Deletes the legacy artifacts and the plugin cache subtree.
+  /// Deletes the legacy artifacts, their caches and the plugin cache subtree.
   ///
   /// Safe to call repeatedly and safe to call when nothing exists to delete.
   Future<void> run() async {
@@ -40,30 +45,56 @@ class LegacyModelCleanup {
   }
 
   Future<void> _deleteModelFiles() async {
+    // The native delegate writes its compiled caches straight into the app
+    // support directory. Older builds kept the artifacts themselves under the
+    // documents directory's `models` folder, so scan both layouts.
+    await _deleteLegacyArtifacts(
+      () async => <Directory>[await _supportDirectory()],
+    );
+    await _deleteLegacyArtifacts(() async {
+      final documents = await _documentsDirectory();
+      return <Directory>[documents, Directory('${documents.path}/models')];
+    });
+  }
+
+  Future<void> _deleteLegacyArtifacts(
+    Future<List<Directory>> Function() resolveDirectories,
+  ) async {
     try {
-      final docs = await _documentsDirectory();
-      final modelDir = Directory('${docs.path}/models');
-      for (final name in legacyModelFiles) {
-        final file = File('${modelDir.path}/$name');
-        try {
-          if (file.existsSync()) {
-            file.deleteSync();
-          }
-        } catch (_) {
-          // Best effort: keep removing the remaining artifacts.
-        }
+      for (final directory in await resolveDirectories()) {
+        await _deleteMatching(directory);
       }
     } catch (_) {
       // Directory lookup failed; nothing to clean up here.
     }
   }
 
+  Future<void> _deleteMatching(Directory directory) async {
+    try {
+      if (!directory.existsSync()) return;
+      await for (final entity in directory.list(followLinks: false)) {
+        final name = entity.uri.pathSegments.last;
+        if (!_isLegacyArtifactName(name)) continue;
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {
+          // Best effort: keep removing the remaining artifacts.
+        }
+      }
+    } catch (_) {
+      // Listing failed; keep going with the other locations.
+    }
+  }
+
+  bool _isLegacyArtifactName(String name) =>
+      legacyModelBaseNames.any(name.startsWith);
+
   Future<void> _deletePluginCache() async {
     try {
       final cache = await _cacheDirectory();
       final pluginCache = Directory('${cache.path}/$pluginCacheDirName');
       if (pluginCache.existsSync()) {
-        pluginCache.deleteSync(recursive: true);
+        await pluginCache.delete(recursive: true);
       }
     } catch (_) {
       // Directory lookup failed; nothing to clean up here.

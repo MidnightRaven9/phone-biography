@@ -4,64 +4,85 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phone_biography/data/legacy_model_cleanup.dart';
 
 void main() {
-  test(
-    'cleanup deletes both legacy artifacts and the plugin cache subtree',
-    () async {
-      final docs = await Directory.systemTemp.createTemp('pb-cleanup-docs-');
-      final cache = await Directory.systemTemp.createTemp('pb-cleanup-cache-');
-      addTearDown(() async {
-        await docs.delete(recursive: true);
-        await cache.delete(recursive: true);
-      });
+  test('cleanup deletes legacy artifacts, caches and the plugin cache', () async {
+    final documents = await Directory.systemTemp.createTemp('pb-cleanup-docs-');
+    final support = await Directory.systemTemp.createTemp(
+      'pb-cleanup-support-',
+    );
+    final cache = await Directory.systemTemp.createTemp('pb-cleanup-cache-');
+    addTearDown(() async {
+      await documents.delete(recursive: true);
+      await support.delete(recursive: true);
+      await cache.delete(recursive: true);
+    });
 
-      final modelDir = Directory('${docs.path}/models')
-        ..createSync(recursive: true);
-      for (final name in <String>[
-        'qwen3_0_6b_mixed_int4.litertlm',
-        'qwen3_0_6b_mixed_int4.litertlm.part',
-        'LFM2.5-230M_int8.litertlm',
-        'LFM2.5-230M_int8.litertlm.part',
-      ]) {
-        File('${modelDir.path}/$name').writeAsStringSync('old bytes');
-      }
-      final pluginCache = Directory('${cache.path}/flutter_edge_ai')
-        ..createSync(recursive: true);
-      File('${pluginCache.path}/weight_cache.bin')
-          .writeAsStringSync('old cache');
-      File('${docs.path}/stories.json').writeAsStringSync('keep');
+    final modelDir = Directory('${documents.path}/models')
+      ..createSync(recursive: true);
+    final legacyNames = <String>[
+      'qwen3_0_6b_mixed_int4.litertlm',
+      'qwen3_0_6b_mixed_int4.litertlm.part',
+      'LFM2.5-230M_int8.litertlm',
+      'LFM2.5-230M_int8.litertlm.part',
+    ];
+    for (final name in legacyNames) {
+      File('${modelDir.path}/$name').writeAsStringSync('old bytes');
+    }
 
-      await LegacyModelCleanup(
-        documentsDirectory: () async => docs,
-        cacheDirectory: () async => cache,
-      ).run();
+    // Real upgrades leave the LiteRT delegate's compiled caches in the app
+    // support directory, named after the model file.
+    final cacheNames = <String>[
+      'qwen3_0_6b_mixed_int4.litertlm_1795467619_497664000.xnnpack_cache',
+      'qwen3_0_6b_mixed_int4.litertlm_1795467619_497664000_mldrift_program_cache.bin',
+      'LFM2.5-230M_int8.litertlm_1796044881_266053344_mldrift_weight_cache.bin',
+    ];
+    for (final name in cacheNames) {
+      File('${support.path}/$name').writeAsStringSync('old cache');
+    }
 
-      for (final name in <String>[
-        'qwen3_0_6b_mixed_int4.litertlm',
-        'qwen3_0_6b_mixed_int4.litertlm.part',
-        'LFM2.5-230M_int8.litertlm',
-        'LFM2.5-230M_int8.litertlm.part',
-      ]) {
-        expect(File('${modelDir.path}/$name').existsSync(), isFalse);
-      }
-      expect(pluginCache.existsSync(), isFalse);
-      expect(File('${docs.path}/stories.json').existsSync(), isTrue);
-    },
-  );
+    final pluginCache = Directory('${cache.path}/flutter_edge_ai')
+      ..createSync(recursive: true);
+    File('${pluginCache.path}/weight_cache.bin').writeAsStringSync('old cache');
+    File('${support.path}/stories.json').writeAsStringSync('keep');
+    File('${support.path}/unrelated.cache').writeAsStringSync('keep');
+    File('${documents.path}/stories.json').writeAsStringSync('keep');
+
+    await LegacyModelCleanup(
+      documentsDirectory: () async => documents,
+      supportDirectory: () async => support,
+      cacheDirectory: () async => cache,
+    ).run();
+
+    for (final name in legacyNames) {
+      expect(File('${modelDir.path}/$name').existsSync(), isFalse);
+    }
+    for (final name in cacheNames) {
+      expect(File('${support.path}/$name').existsSync(), isFalse);
+    }
+    expect(pluginCache.existsSync(), isFalse);
+    expect(File('${support.path}/stories.json').existsSync(), isTrue);
+    expect(File('${support.path}/unrelated.cache').existsSync(), isTrue);
+    expect(File('${documents.path}/stories.json').existsSync(), isTrue);
+  });
 
   test('cleanup is idempotent and best-effort', () async {
-    final docs = await Directory.systemTemp.createTemp(
+    final documents = await Directory.systemTemp.createTemp(
+      'pb-cleanup-idempotent-',
+    );
+    final support = await Directory.systemTemp.createTemp(
       'pb-cleanup-idempotent-',
     );
     final cache = await Directory.systemTemp.createTemp(
       'pb-cleanup-idempotent-',
     );
     addTearDown(() async {
-      await docs.delete(recursive: true);
+      await documents.delete(recursive: true);
+      await support.delete(recursive: true);
       await cache.delete(recursive: true);
     });
 
     final cleanup = LegacyModelCleanup(
-      documentsDirectory: () async => docs,
+      documentsDirectory: () async => documents,
+      supportDirectory: () async => support,
       cacheDirectory: () async => cache,
     );
     await cleanup.run();
@@ -69,6 +90,7 @@ void main() {
 
     final failing = LegacyModelCleanup(
       documentsDirectory: () async => throw StateError('path unavailable'),
+      supportDirectory: () async => throw StateError('path unavailable'),
       cacheDirectory: () async => throw StateError('path unavailable'),
     );
     await failing.run();
