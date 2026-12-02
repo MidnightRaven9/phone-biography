@@ -22,6 +22,7 @@ import 'scheduler/nightly_scheduler.dart';
 import 'share/card_sharer.dart';
 import 'share/story_card.dart';
 import 'ui/app_theme.dart';
+import 'ui/loading_page.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/story_page.dart';
@@ -441,6 +442,9 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       title: 'Phone Biography',
       theme: AppTheme.dark,
       home: Builder(builder: _buildHome),
+      builder: (context, child) => AppSystemBars(
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
   }
 
@@ -454,9 +458,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         _factSource == null ||
         _credentials == null ||
         _notifier == null) {
-      return const AppSystemBars(
-        child: Scaffold(body: Center(child: CircularProgressIndicator())),
-      );
+      return const LoadingPage();
     }
 
     final ready = _onboardingComplete && _hasApiKey && _usageAccessSettled;

@@ -4,6 +4,9 @@ import '../data/api_credential_store.dart';
 import '../data/method_channel_fact_source.dart';
 import '../data/settings_store.dart';
 import '../domain/tone.dart';
+import 'app_chrome.dart';
+import 'app_theme.dart';
+import 'tone_selector.dart';
 
 /// First-run screen: explains the online story service, takes the owner's
 /// OpenRouter API key, lets the owner pick the narrator's voice and records
@@ -106,81 +109,101 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Welcome')),
       body: SafeArea(
-        // Kept compact so every decision is at most one short scroll away on
-        // a small screen.
         child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Phone Biography',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              const AppPageHeader(
+                eyebrow: 'PHONE BIOGRAPHY',
+                title: 'Welcome',
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Every night your phone gathers a few rough details about its '
-                'day and turns them into a short, first-person story. Writing '
-                'happens online.',
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Usage access',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Lets the app count screen pickups. No app content, exact '
-                'times or places are kept. Denying it just leaves fewer '
-                'details for the story.',
-              ),
-              const SizedBox(height: 6),
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _openUsageSettings,
-                icon: const Icon(Icons.settings),
-                label: const Text('Open usage settings'),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Voice',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              _ToneSelector(tone: _tone, onChanged: _setTone),
-              const SizedBox(height: 12),
-              const Text(
-                'Story service',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Stories are written online by OpenRouter. Only sanitized '
-                'counts and rough context are sent. Your API key stays on '
-                'this device.',
-              ),
-              const SizedBox(height: 6),
-              TextField(
-                controller: _apiKeyController,
-                obscureText: _obscureKey,
-                decoration: InputDecoration(
-                  labelText: 'OpenRouter API key',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _obscureKey ? Icons.visibility : Icons.visibility_off,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    const SizedBox(height: 24),
+                    Text(
+                      'Every night your phone gathers a few rough details about its '
+                      'day and turns them into a short, first-person story. Writing '
+                      'happens online.',
+                      style: textTheme.bodyLarge,
                     ),
-                    onPressed: () =>
-                        setState(() => _obscureKey = !_obscureKey),
-                  ),
+                    const SizedBox(height: 40),
+                    _step(
+                      index: '01',
+                      label: 'Usage access',
+                      children: <Widget>[
+                        Text(
+                          'Lets the app count screen pickups. No app content, exact '
+                          'times or places are kept. Denying it just leaves fewer '
+                          'details for the story.',
+                          style: textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        OutlinedButton.icon(
+                          onPressed: _busy ? null : _openUsageSettings,
+                          icon: const Icon(Icons.open_in_new_rounded),
+                          label: const Text('Open usage settings'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 40),
+                    _step(
+                      index: '02',
+                      label: 'Voice',
+                      children: <Widget>[
+                        ToneSelector(value: _tone, onChanged: _setTone),
+                      ],
+                    ),
+                    const SizedBox(height: 40),
+                    _step(
+                      index: '03',
+                      label: 'Story service',
+                      children: <Widget>[
+                        Text(
+                          'Stories are written online by OpenRouter. Only sanitized '
+                          'counts and rough context are sent. Your API key stays on '
+                          'this device.',
+                          style: textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 16),
+                        TextField(
+                          controller: _apiKeyController,
+                          obscureText: _obscureKey,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.done,
+                          decoration: InputDecoration(
+                            labelText: 'OpenRouter API key',
+                            prefixIcon: const Icon(Icons.key_rounded),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscureKey
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () =>
+                                  setState(() => _obscureKey = !_obscureKey),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: (_canContinue && !_busy) ? _finish : null,
+                            icon: const Icon(Icons.arrow_forward_rounded),
+                            label: const Text('Continue'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: (_canContinue && !_busy) ? _finish : null,
-                icon: const Icon(Icons.arrow_forward),
-                label: const Text('Continue'),
               ),
             ],
           ),
@@ -188,26 +211,29 @@ class _OnboardingPageState extends State<OnboardingPage> {
       ),
     );
   }
-}
 
-/// Compact, wrapping selector shared by onboarding and settings.
-class _ToneSelector extends StatelessWidget {
-  const _ToneSelector({required this.tone, required this.onChanged});
-
-  final Tone tone;
-  final ValueChanged<Tone> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
+  /// A numbered editorial step: brass index, exact label, then its controls.
+  Widget _step({
+    required String index,
+    required String label,
+    required List<Widget> children,
+  }) {
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final option in Tone.values)
-          ChoiceChip(
-            label: Text(option.label),
-            selected: option == tone,
-            onSelected: (_) => onChanged(option),
-          ),
+        Row(
+          children: <Widget>[
+            Text(
+              index,
+              style: AppType.eyebrow.copyWith(color: AppTheme.accent),
+            ),
+            const SizedBox(width: 10),
+            Text(label, style: textTheme.titleMedium),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ...children,
       ],
     );
   }

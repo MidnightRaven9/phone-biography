@@ -192,8 +192,16 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('OpenRouter API key'), findsOneWidget);
+    expect(find.text('PHONE BIOGRAPHY'), findsOneWidget);
+    expect(find.text('Welcome'), findsOneWidget);
+    expect(find.text('01'), findsOneWidget);
+    expect(find.text('02'), findsOneWidget);
+    expect(find.text('03'), findsOneWidget);
+    expect(find.text('Usage access'), findsOneWidget);
+    expect(find.text('Voice'), findsOneWidget);
+    expect(find.text('Story service'), findsOneWidget);
     expect(find.textContaining('Writing happens online.'), findsOneWidget);
+    expect(find.text('OpenRouter API key'), findsOneWidget);
     expect(find.textContaining('It all happens on this device.'), findsNothing);
     expect(
       find.text(
@@ -247,6 +255,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('quiet'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
     await tester.tap(find.text('quiet'));
     await tester.pumpAndSettle();
     expect(await store.loadTone(), Tone.quiet);
@@ -278,6 +294,14 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Open usage settings'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
     await tester.tap(find.text('Open usage settings'));
     await tester.pumpAndSettle();
     expect(calls.map((call) => call.method), contains('openUsageSettings'));
