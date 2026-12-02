@@ -159,18 +159,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final decorated = tester.widget<DecoratedBox>(
-      find
-          .ancestor(
-            of: find.byType(StoryCard),
-            matching: find.byType(DecoratedBox),
-          )
-          .first,
+    final frames = tester.widgetList<DecoratedBox>(
+      find.ancestor(of: find.byType(StoryCard), matching: find.byType(DecoratedBox)),
     );
     // A background border sits under the card, which paints over it, so the
     // frame disappears against the grey page. Paint it in the foreground.
-    expect(decorated.position, DecorationPosition.foreground);
-    final border = (decorated.decoration as BoxDecoration).border! as Border;
+    final frame = frames.firstWhere(
+      (decorated) => decorated.position == DecorationPosition.foreground,
+    );
+    final border = (frame.decoration as BoxDecoration).border! as Border;
     expect(border.top.color, AppTheme.cardEdge);
     expect(border.top.width, 1);
   });

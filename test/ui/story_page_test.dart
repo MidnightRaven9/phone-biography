@@ -8,6 +8,7 @@ import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
 import 'package:phone_biography/domain/tone.dart';
 import 'package:phone_biography/share/story_card.dart';
+import 'package:phone_biography/ui/app_theme.dart';
 import 'package:phone_biography/ui/onboarding_page.dart';
 import 'package:phone_biography/ui/settings_page.dart';
 import 'package:phone_biography/ui/story_page.dart';
@@ -27,7 +28,17 @@ void main() {
 
   testWidgets('empty story state offers retry', (tester) async {
     var retries = 0;
-    await tester.pumpWidget(MaterialApp(home: StoryPage(story: null, onRetry: () async { retries++; }, onSave: () async {}, onShare: () async {})));
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
+      home: StoryPage(
+        story: null,
+        onRetry: () async {
+          retries++;
+        },
+        onSave: () async {},
+        onShare: () async {},
+      ),
+    ));
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(retries, 1);
@@ -39,6 +50,7 @@ void main() {
     var shares = 0;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.dark,
         home: StoryPage(
           story: sampleStory(),
           onRetry: () async {},
@@ -71,6 +83,7 @@ void main() {
     Tone? chosen;
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.dark,
         home: StoryPage(
           story: sampleStory(),
           onRetry: () async {},
@@ -87,6 +100,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rewrite in this voice'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Rewrite in this voice'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('funny'));
     await tester.pumpAndSettle();
     expect(chosen, Tone.funny);
@@ -96,12 +114,74 @@ void main() {
     expect(rewrites, 1);
   });
 
+  testWidgets('story page keeps actions outside the scaled card', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: sampleStory(),
+          onRetry: () async {},
+          onSave: () async {},
+          onShare: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('PHONE BIOGRAPHY'), findsOneWidget);
+    expect(find.text('Tonight'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    expect(
+      find.ancestor(of: find.text('Save'), matching: find.byType(FittedBox)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: find.byType(StoryCard), matching: find.byType(FittedBox)),
+      findsOneWidget,
+    );
+
+    final cardDefaults = tester.widgetList<DefaultTextStyle>(
+      find.ancestor(
+        of: find.byType(StoryCard),
+        matching: find.byType(DefaultTextStyle),
+      ),
+    );
+    expect(
+      cardDefaults.any((style) => style.style.fontFamily == 'Roboto'),
+      isTrue,
+    );
+  });
+
+  testWidgets('story page fits a narrow phone without overflow', (tester) async {
+    tester.view.physicalSize = const Size(320, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: sampleStory(),
+          onRetry: () async {},
+          onSave: () async {},
+          onShare: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+  });
+
   testWidgets('onboarding requires an API key before continuing', (tester) async {
     final store = await freshStore();
     final credentials = ApiCredentialStore(store: InMemorySecureStore());
     var finished = 0;
 
     await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.dark,
       home: OnboardingPage(
         settings: store,
         factSource: MethodChannelFactSource(),
@@ -155,6 +235,7 @@ void main() {
     final store = await freshStore();
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.dark,
         home: OnboardingPage(
           settings: store,
           factSource: MethodChannelFactSource(),
@@ -185,6 +266,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.dark,
         home: OnboardingPage(
           settings: await freshStore(),
           factSource: MethodChannelFactSource(),
@@ -211,6 +293,7 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        theme: AppTheme.dark,
         home: SettingsPage(
           settings: store,
           archive: StoryArchive(prefs),
