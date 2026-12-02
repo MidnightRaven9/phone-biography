@@ -7,11 +7,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/method_channel_fact_source.dart';
 import 'package:phone_biography/data/settings_store.dart';
+import 'package:phone_biography/share/story_card.dart';
 import 'package:phone_biography/ui/app_theme.dart';
 import 'package:phone_biography/ui/onboarding_page.dart';
 import 'package:phone_biography/ui/story_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/fact_fixtures.dart';
 import '../helpers/in_memory_secure_store.dart';
 
 double contrast(Color a, Color b) {
@@ -140,6 +142,37 @@ void main() {
     final context = tester.element(find.byType(StoryPage));
     expect(Theme.of(context).scaffoldBackgroundColor, AppTheme.page);
     expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  testWidgets('story preview paints the card edge above the card', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: sampleStory(),
+          onRetry: () async {},
+          onSave: () async {},
+          onShare: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final decorated = tester.widget<DecoratedBox>(
+      find
+          .ancestor(
+            of: find.byType(StoryCard),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    // A background border sits under the card, which paints over it, so the
+    // frame disappears against the grey page. Paint it in the foreground.
+    expect(decorated.position, DecorationPosition.foreground);
+    final border = (decorated.decoration as BoxDecoration).border! as Border;
+    expect(border.top.color, AppTheme.cardEdge);
+    expect(border.top.width, 1);
   });
 
   testWidgets('onboarding page inherits the dark scaffold', (tester) async {

@@ -124,8 +124,10 @@ class _StoryPageState extends State<StoryPage> {
       children: <Widget>[
         // The exported card is flat navy. On the grey page a one-pixel edge
         // keeps its boundary visible; the frame is page chrome and is not
-        // part of the rendered PNG.
+        // part of the rendered PNG. Paint the border in the foreground so the
+        // card cannot cover it.
         DecoratedBox(
+          position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             border: Border.all(color: AppTheme.cardEdge, width: 1),
           ),
