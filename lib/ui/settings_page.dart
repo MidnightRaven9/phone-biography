@@ -5,6 +5,10 @@ import '../data/settings_store.dart';
 import '../data/story_archive.dart';
 import '../domain/story.dart';
 import '../domain/tone.dart';
+import 'app_chrome.dart';
+import 'app_theme.dart';
+import 'day_label.dart';
+import 'tone_selector.dart';
 
 /// Change the narrator voice, manage the online story service API key, and
 /// browse stories kept in the local-only archive.
@@ -159,132 +163,159 @@ class _SettingsPageState extends State<SettingsPage>
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: <Widget>[
-            const Text(
-              'Usage access',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            AppPageHeader(
+              eyebrow: 'PHONE BIOGRAPHY',
+              title: 'Settings',
+              leading: Tooltip(
+                message: 'Back',
+                child: TextButton.icon(
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('Back'),
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              _usageAccess
-                  ? 'On. Screen pickups can add detail to your stories.'
-                  : 'Off. Stories still work with the remaining facts.',
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _openUsageSettings,
-              icon: const Icon(Icons.settings_outlined),
-              label: const Text('Open usage settings'),
-            ),
-            const Divider(height: 32),
-            const Text(
-              'Doze can delay the nightly story on an unplugged phone. '
-              "This opens Android's battery prompt; declining is safe.",
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _openBatteryOptimizationSettings,
-              icon: const Icon(Icons.settings_outlined),
-              label: const Text('Battery reliability'),
-            ),
-            const Divider(height: 32),
-            const Text(
-              'Voice',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            _ToneSelector(tone: _tone, onChanged: _setTone),
-            const Divider(height: 32),
-            const Text(
-              'Story service',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(_hasSavedKey ? 'API key saved' : 'No API key saved'),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _apiKeyController,
-              obscureText: _obscureKey,
-              decoration: InputDecoration(
-                labelText: 'OpenRouter API key',
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureKey ? Icons.visibility : Icons.visibility_off,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+                children: <Widget>[
+                  const SectionLabel(label: 'Usage access'),
+                  const SizedBox(height: 16),
+                  StatusLine(
+                    text: _usageAccess
+                        ? 'On. Screen pickups can add detail to your stories.'
+                        : 'Off. Stories still work with the remaining facts.',
+                    active: _usageAccess,
                   ),
-                  onPressed: () => setState(() => _obscureKey = !_obscureKey),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: (_busy || _apiKeyController.text.trim().isEmpty)
-                    ? null
-                    : _saveKey,
-                icon: const Icon(Icons.save),
-                label: const Text('Save key'),
-              ),
-            ),
-            if (_hasSavedKey) ...<Widget>[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: _busy ? null : _removeKey,
-                  child: const Text('Remove key'),
-                ),
-              ),
-            ],
-            const Divider(height: 32),
-            const Text(
-              'Past stories',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            if (_stories.isEmpty)
-              const Text('No saved stories yet.')
-            else
-              for (final story in _stories)
-                ListTile(
-                  leading: const Icon(Icons.auto_stories),
-                  title: Text(story.dayKey),
-                  subtitle: Text(
-                    '${story.tone.label} - ${story.wordCount} words',
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openUsageSettings,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Open usage settings'),
                   ),
-                ),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Battery'),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Doze can delay the nightly story on an unplugged phone. '
+                    "This opens Android's battery prompt; declining is safe.",
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openBatteryOptimizationSettings,
+                    icon: const Icon(Icons.battery_saver_rounded),
+                    label: const Text('Battery reliability'),
+                  ),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Voice'),
+                  const SizedBox(height: 16),
+                  ToneSelector(value: _tone, onChanged: _setTone),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Story service'),
+                  const SizedBox(height: 16),
+                  StatusLine(
+                    text: _hasSavedKey
+                        ? 'API key saved'
+                        : 'No API key saved',
+                    active: _hasSavedKey,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _apiKeyController,
+                    obscureText: _obscureKey,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'OpenRouter API key',
+                      prefixIcon: const Icon(Icons.key_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureKey
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureKey = !_obscureKey),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: (_busy || _apiKeyController.text.trim().isEmpty)
+                          ? null
+                          : _saveKey,
+                      child: const Text('Save key'),
+                    ),
+                  ),
+                  if (_hasSavedKey) ...<Widget>[
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: _busy ? null : _removeKey,
+                      icon: const Icon(Icons.delete_outline_rounded),
+                      label: const Text('Remove key'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Past stories'),
+                  const SizedBox(height: 16),
+                  if (_stories.isEmpty)
+                    Text('No saved stories yet.', style: textTheme.bodySmall)
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (var i = 0; i < _stories.length; i++) ...<Widget>[
+                          if (i > 0) const Hairline(),
+                          _storyRow(_stories[i]),
+                        ],
+                      ],
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-/// Wrapping tone chips, kept local to this page so both screens can offer the
-/// same four v1 voices without a new public type.
-class _ToneSelector extends StatelessWidget {
-  const _ToneSelector({required this.tone, required this.onChanged});
-
-  final Tone tone;
-  final ValueChanged<Tone> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      children: <Widget>[
-        for (final option in Tone.values)
-          ChoiceChip(
-            label: Text(option.label),
-            selected: option == tone,
-            onSelected: (_) => onChanged(option),
+  /// One archive entry: a clipped title over its date, voice and word count.
+  Widget _storyRow(Story story) {
+    final textTheme = Theme.of(context).textTheme;
+    final title = story.title.trim().isEmpty
+        ? longDayLabel(story.dayKey)
+        : story.title;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: textTheme.bodyLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            '${shortDayLabel(story.dayKey)} · ${story.tone.label} · '
+            '${story.wordCount} words',
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

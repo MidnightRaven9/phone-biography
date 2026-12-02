@@ -6,6 +6,7 @@ import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/method_channel_fact_source.dart';
 import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/data/story_archive.dart';
+import 'package:phone_biography/domain/story.dart';
 import 'package:phone_biography/domain/tone.dart';
 import 'package:phone_biography/share/story_card.dart';
 import 'package:phone_biography/ui/app_theme.dart';
@@ -309,10 +310,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(
+      find.text('Story service'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
     expect(find.text('Story service'), findsOneWidget);
     expect(find.text('API key saved'), findsOneWidget);
 
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
     await tester.enterText(find.byType(TextField), 'sk-new');
+    await tester.pump();
     await tester.scrollUntilVisible(
       find.text('Save key'),
       200,
@@ -335,6 +351,93 @@ void main() {
     await tester.pumpAndSettle();
     expect(await credentials.loadKey(), isNull);
     expect(removed, 1);
+  });
+
+  testWidgets('settings shows sections and a readable archive row', (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await StoryArchive(prefs).save(
+      Story(
+        dayKey: '2026-12-01',
+        tone: Tone.funny,
+        title: 'A very long title that should be clipped before it ever reaches the edge of the row',
+        body: 'one two three',
+        createdAt: DateTime(2026, 12, 1, 22),
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Usage access'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Voice'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Voice'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Story service'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Story service'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Past stories'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Past stories'), findsOneWidget);
+    expect(find.textContaining('A very long title'), findsOneWidget);
+    expect(find.textContaining('1 December 2026 · funny · 3 words'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('settings scrolls the key field and actions above the keyboard',
+      (tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(find.byType(TextField), 'sk-test');
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Save key'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Save key'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 
