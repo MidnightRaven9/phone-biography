@@ -17,6 +17,11 @@ class AppTheme {
   static const Color ink = Color(0xFFF3F1EA);
   static const Color muted = Color(0xFFA9A9A2);
   static const Color accent = Color(0xFFE6B85C);
+  static const Color danger = Color(0xFFE0A79C);
+  static const Color shadow = Color(0x66000000);
+
+  static const String displayFont = 'Newsreader';
+  static const String uiFont = 'Inter';
 
   static const SystemUiOverlayStyle systemUiOverlayStyle = SystemUiOverlayStyle(
     statusBarColor: page,
@@ -28,8 +33,81 @@ class AppTheme {
 
   static final ThemeData dark = _buildDark();
 
+  /// Material roles carry the editorial scale; [AppType] holds the extra roles.
+  static TextTheme _buildTextTheme(TextTheme base) {
+    return base
+        .apply(fontFamily: uiFont, bodyColor: ink, displayColor: ink)
+        .copyWith(
+          displaySmall: const TextStyle(
+            fontFamily: displayFont,
+            fontWeight: FontWeight.w500,
+            fontSize: 34,
+            height: 1.176,
+            letterSpacing: -0.4,
+            color: ink,
+          ),
+          headlineSmall: const TextStyle(
+            fontFamily: displayFont,
+            fontWeight: FontWeight.w500,
+            fontSize: 28,
+            height: 1.214,
+            letterSpacing: -0.2,
+            color: ink,
+          ),
+          bodyLarge: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w400,
+            fontSize: 16,
+            height: 1.5,
+            letterSpacing: 0,
+            color: ink,
+          ),
+          bodyMedium: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w400,
+            fontSize: 15,
+            height: 1.533,
+            letterSpacing: 0,
+            color: ink,
+          ),
+          bodySmall: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w400,
+            fontSize: 13,
+            height: 1.538,
+            letterSpacing: 0,
+            color: muted,
+          ),
+          labelLarge: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            height: 1.429,
+            letterSpacing: 0.1,
+            color: ink,
+          ),
+          labelMedium: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w600,
+            fontSize: 12,
+            height: 1.333,
+            letterSpacing: 1.0,
+            color: ink,
+          ),
+          labelSmall: const TextStyle(
+            fontFamily: uiFont,
+            fontWeight: FontWeight.w600,
+            fontSize: 11,
+            height: 1.273,
+            letterSpacing: 2.0,
+            color: muted,
+          ),
+        );
+  }
+
   static ThemeData _buildDark() {
     final base = ThemeData.dark();
+    final textTheme = _buildTextTheme(base.textTheme);
     final scheme = ColorScheme.dark(
       primary: accent,
       onPrimary: page,
@@ -153,9 +231,45 @@ class AppTheme {
         titleTextStyle: TextStyle(color: ink),
         subtitleTextStyle: TextStyle(color: muted),
       ),
-      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink),
+      textTheme: textTheme,
+      primaryTextTheme: textTheme,
     );
   }
+}
+
+/// Editorial roles with no direct Material [TextTheme] counterpart.
+class AppType {
+  const AppType._();
+
+  /// Tracked, muted overline above a page title.
+  static const TextStyle eyebrow = TextStyle(
+    fontFamily: AppTheme.uiFont,
+    fontWeight: FontWeight.w600,
+    fontSize: 11,
+    height: 1.273,
+    letterSpacing: 2.0,
+    color: AppTheme.muted,
+  );
+
+  /// Small section heading beside a brass marker.
+  static const TextStyle section = TextStyle(
+    fontFamily: AppTheme.uiFont,
+    fontWeight: FontWeight.w600,
+    fontSize: 12,
+    height: 1.333,
+    letterSpacing: 1.0,
+    color: AppTheme.ink,
+  );
+
+  /// Caption and metadata text.
+  static const TextStyle micro = TextStyle(
+    fontFamily: AppTheme.uiFont,
+    fontWeight: FontWeight.w500,
+    fontSize: 11,
+    height: 1.455,
+    letterSpacing: 0.6,
+    color: AppTheme.muted,
+  );
 }
 
 /// Applies [AppTheme.systemUiOverlayStyle] to a route without an AppBar.

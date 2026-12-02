@@ -208,4 +208,57 @@ void main() {
       expect(source, isNot(contains('Brightness.light')), reason: path);
     }
   });
+
+  test('bundled typefaces are declared and present on disk', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    for (final family in <String>['Newsreader', 'Inter']) {
+      expect(pubspec, contains('family: $family'), reason: family);
+    }
+    for (final name in <String>[
+      'Newsreader-Regular.ttf',
+      'Newsreader-Medium.ttf',
+      'Newsreader-SemiBold.ttf',
+      'Inter-Regular.ttf',
+      'Inter-Medium.ttf',
+      'Inter-SemiBold.ttf',
+    ]) {
+      final file = File('assets/fonts/$name');
+      expect(file.existsSync(), isTrue, reason: name);
+      expect(file.lengthSync(), greaterThan(10000), reason: name);
+    }
+  });
+
+  test('theme uses the editorial type scale', () {
+    final text = AppTheme.dark.textTheme;
+    expect(text.displaySmall!.fontFamily, AppTheme.displayFont);
+    expect(text.headlineSmall!.fontFamily, AppTheme.displayFont);
+    expect(text.bodyMedium!.fontFamily, AppTheme.uiFont);
+    expect(text.labelLarge!.fontFamily, AppTheme.uiFont);
+    expect(text.displaySmall!.fontSize, 34);
+    expect(text.headlineSmall!.fontSize, 28);
+    expect(text.bodyMedium!.fontSize, 15);
+    expect(text.labelLarge!.fontWeight, FontWeight.w600);
+  });
+
+  test('danger is readable and shadow is translucent', () {
+    expect(contrast(AppTheme.danger, AppTheme.page), greaterThanOrEqualTo(4.5));
+    expect(AppTheme.shadow.a, closeTo(0.4, 0.01));
+  });
+
+  test('ui code does not hardcode light surfaces', () {
+    final files = Directory('lib/ui')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((file) => file.path.endsWith('.dart'));
+    expect(files, isNotEmpty);
+    for (final file in files) {
+      final source = file.readAsStringSync();
+      expect(source, isNot(contains('Colors.white')), reason: file.path);
+      expect(source, isNot(contains('Colors.black')), reason: file.path);
+      // app_theme.dart owns the Android status/navigation icon brightness;
+      // it must stay light against the dark page.
+      if (file.path == 'lib/ui/app_theme.dart') continue;
+      expect(source, isNot(contains('Brightness.light')), reason: file.path);
+    }
+  });
 }
