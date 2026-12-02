@@ -59,6 +59,12 @@ class OpenRouterTextEngine implements TextEngine {
           body: jsonEncode(<String, dynamic>{
             'model': StoryServiceConfig.model,
             'max_tokens': StoryServiceConfig.maxOutputTokens,
+            // This is a short creative writing task, not a reasoning task.
+            // Reasoning tokens count against max_tokens, and the free router can
+            // pick a reasoning model that spends the whole budget thinking and
+            // returns empty content. Disable reasoning where the selected model
+            // supports it; the router can avoid models that cannot comply.
+            'reasoning': <String, dynamic>{'effort': 'none'},
             'messages': <dynamic>[
               <String, dynamic>{'role': 'user', 'content': prompt},
             ],

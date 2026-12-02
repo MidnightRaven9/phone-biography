@@ -5,9 +5,10 @@
 class StoryServiceConfig {
   StoryServiceConfig._();
 
-  static const String endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+  static const String endpoint =
+      'https://openrouter.ai/api/v1/chat/completions';
 
   static const String model = 'openrouter/free';
 
-  static const int maxOutputTokens = 400;
+  static const int maxOutputTokens = 2000;
 }

@@ -32,7 +32,8 @@ void main() {
 
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       expect(body['model'], 'openrouter/free');
-      expect(body['max_tokens'], 400);
+      expect(body['max_tokens'], StoryServiceConfig.maxOutputTokens);
+      expect(body['reasoning'], <String, dynamic>{'effort': 'none'});
       final messages = body['messages'] as List<dynamic>;
       expect(messages, hasLength(1));
       expect(messages.first['role'], 'user');

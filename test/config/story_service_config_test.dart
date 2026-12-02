@@ -8,6 +8,6 @@ void main() {
       'https://openrouter.ai/api/v1/chat/completions',
     );
     expect(StoryServiceConfig.model, 'openrouter/free');
-    expect(StoryServiceConfig.maxOutputTokens, 400);
+    expect(StoryServiceConfig.maxOutputTokens, 2000);
   });
 }
