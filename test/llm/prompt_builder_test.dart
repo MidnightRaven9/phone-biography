@@ -130,10 +130,13 @@ void main() {
         'never invent',
         'no exact clock times',
         'no locations',
-        'TITLE\n\nBODY',
+        'first line',
+        'blank line',
       ]) {
         expect(prompt, contains(rule), reason: rule);
       }
+      expect(prompt, isNot(contains('TITLE')));
+      expect(prompt, isNot(contains('BODY')));
     });
   });
 }

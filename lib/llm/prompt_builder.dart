@@ -11,7 +11,8 @@ import 'package:phone_biography/domain/tone.dart';
 String buildStoryPrompt({required SanitizedFacts facts, required Tone tone}) {
   // Only narrative counts decide whether the day was quiet. Light, phase and
   // battery are context the phone always observes, even on a silent day.
-  final quietDay = facts.pickups == 0 &&
+  final quietDay =
+      facts.pickups == 0 &&
       facts.screenOnMinutes == 0 &&
       facts.screenOffMinutes == 0 &&
       facts.faceDownMinutes == 0 &&
@@ -44,10 +45,8 @@ String buildStoryPrompt({required SanitizedFacts facts, required Tone tone}) {
     '- No guesses about routines, schedules or where the owner went.',
     '- English only, rich first-person prose, $storyMinWords to $storyMaxWords words.',
     '',
-    'Output exactly a title, a blank line, then the body, in this shape:',
-    'TITLE',
-    '',
-    'BODY',
+    'Output a short, specific title on the first line, then a blank line, then the body.',
+    'Use real text for the title and body: no placeholders, labels or headings.',
   ].join('\n');
 }
 

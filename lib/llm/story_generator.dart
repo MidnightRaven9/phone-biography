@@ -34,10 +34,7 @@ class StoryGenerator {
     required Tone tone,
     required DateTime now,
   }) async {
-    final prompt = buildStoryPrompt(
-      facts: sanitizeFacts(facts),
-      tone: tone,
-    );
+    final prompt = buildStoryPrompt(facts: sanitizeFacts(facts), tone: tone);
 
     for (var attempt = 0; attempt < 2; attempt++) {
       final String response;
@@ -54,6 +51,7 @@ class StoryGenerator {
       if (!validate(response).isValid) continue;
 
       final parts = _splitTitleAndBody(response);
+      if (_isPlaceholderTitle(parts.title)) continue;
       return Story(
         dayKey: facts.dayKey,
         tone: tone,
@@ -64,6 +62,11 @@ class StoryGenerator {
     }
     return null;
   }
+}
+
+bool _isPlaceholderTitle(String title) {
+  final normalized = title.replaceAll(RegExp('[^A-Za-z]'), '').toUpperCase();
+  return normalized == 'TITLE' || normalized == 'BODY' || normalized == 'STORY';
 }
 
 ({String title, String body}) _splitTitleAndBody(String response) {
