@@ -1,9 +1,18 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phone_biography/data/api_credential_store.dart';
+import 'package:phone_biography/data/method_channel_fact_source.dart';
+import 'package:phone_biography/data/settings_store.dart';
 import 'package:phone_biography/ui/app_theme.dart';
+import 'package:phone_biography/ui/onboarding_page.dart';
+import 'package:phone_biography/ui/story_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/in_memory_secure_store.dart';
 
 double contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -114,5 +123,56 @@ void main() {
     expect(region.value.statusBarColor, AppTheme.page);
     expect(region.value.statusBarIconBrightness, Brightness.light);
     expect(region.value.systemNavigationBarIconBrightness, Brightness.light);
+  });
+
+  testWidgets('story page inherits the dark scaffold', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: null,
+          onRetry: () async {},
+          onSave: () async {},
+          onShare: () async {},
+        ),
+      ),
+    );
+    final context = tester.element(find.byType(StoryPage));
+    expect(Theme.of(context).scaffoldBackgroundColor, AppTheme.page);
+    expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  testWidgets('onboarding page inherits the dark scaffold', (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: OnboardingPage(
+          settings: SettingsStore(prefs),
+          factSource: MethodChannelFactSource(),
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          onFinished: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(OnboardingPage));
+    expect(Theme.of(context).scaffoldBackgroundColor, AppTheme.page);
+    expect(Theme.of(context).brightness, Brightness.dark);
+  });
+
+  test('pages do not hardcode light surfaces', () {
+    for (final path in <String>[
+      'lib/main.dart',
+      'lib/ui/story_page.dart',
+      'lib/ui/settings_page.dart',
+      'lib/ui/onboarding_page.dart',
+    ]) {
+      final source = File(path).readAsStringSync();
+      expect(source, isNot(contains('Colors.white')), reason: path);
+      expect(source, isNot(contains('Colors.black')), reason: path);
+      expect(source, isNot(contains('Brightness.light')), reason: path);
+    }
   });
 }

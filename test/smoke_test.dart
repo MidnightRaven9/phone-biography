@@ -5,6 +5,7 @@ import 'package:phone_biography/data/api_credential_store.dart';
 import 'package:phone_biography/data/fact_source.dart';
 import 'package:phone_biography/data/story_archive.dart';
 import 'package:phone_biography/main.dart';
+import 'package:phone_biography/ui/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers/fake_fact_source.dart';
@@ -19,37 +20,37 @@ void main() {
     // call never completes in a widget test, so provide deterministic values.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.phonebiography/facts'),
-      (call) async {
-        return switch (call.method) {
-          'hasUsageAccess' => false,
-          'deviceState' => <String, Object?>{
-              'isCharging': false,
-              'isIdle': true,
-              'isWifi': true,
-            },
-          _ => null,
-        };
-      },
-    );
+          const MethodChannel('com.phonebiography/facts'),
+          (call) async {
+            return switch (call.method) {
+              'hasUsageAccess' => false,
+              'deviceState' => <String, Object?>{
+                'isCharging': false,
+                'isIdle': true,
+                'isWifi': true,
+              },
+              _ => null,
+            };
+          },
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.phonebiography/notifications'),
-      (call) async => null,
-    );
+          const MethodChannel('com.phonebiography/notifications'),
+          (call) async => null,
+        );
   });
 
   tearDown(() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.phonebiography/facts'),
-      null,
-    );
+          const MethodChannel('com.phonebiography/facts'),
+          null,
+        );
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-      const MethodChannel('com.phonebiography/notifications'),
-      null,
-    );
+          const MethodChannel('com.phonebiography/notifications'),
+          null,
+        );
   });
 
   testWidgets('app shell renders', (tester) async {
@@ -62,6 +63,8 @@ void main() {
       ),
     );
     expect(find.byType(MaterialApp), findsOneWidget);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.theme, same(AppTheme.dark));
   });
 
   testWidgets('wired app starts on onboarding or story page', (tester) async {

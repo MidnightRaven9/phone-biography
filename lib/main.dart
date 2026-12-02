@@ -21,6 +21,7 @@ import 'scheduler/generation_window.dart';
 import 'scheduler/nightly_scheduler.dart';
 import 'share/card_sharer.dart';
 import 'share/story_card.dart';
+import 'ui/app_theme.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/story_page.dart';
@@ -45,8 +46,7 @@ abstract class StoryNotifier {
 class _MethodChannelStoryNotifier implements StoryNotifier {
   const _MethodChannelStoryNotifier();
 
-  static const MethodChannel _channel =
-      MethodChannel(notificationsChannelName);
+  static const MethodChannel _channel = MethodChannel(notificationsChannelName);
 
   @override
   Future<void> requestPermission() =>
@@ -229,7 +229,8 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final archive = widget.archive ?? StoryArchive(prefs);
     final repository = widget.repository ?? FactRepository(source);
     final credentials = widget.credentials ?? ApiCredentialStore();
-    final generator = widget.generator ??
+    final generator =
+        widget.generator ??
         StoryGenerator(
           OpenRouterTextEngine(client: http.Client(), credentials: credentials),
         );
@@ -304,7 +305,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   /// Shared by the nightly scheduler, the StoryPage "Try again" button and
   /// the tone rewrite action. Only user-initiated calls set [manual] or
   /// [force]; the scheduler always calls with the defaults.
-  Future<void> _generateTonight({bool force = false, bool manual = false}) async {
+  Future<void> _generateTonight({
+    bool force = false,
+    bool manual = false,
+  }) async {
     final repository = _repository;
     final archive = _archive;
     final settings = _settings;
@@ -435,6 +439,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     // include a Navigator" instead of opening Settings.
     return MaterialApp(
       title: 'Phone Biography',
+      theme: AppTheme.dark,
       home: Builder(builder: _buildHome),
     );
   }
@@ -449,11 +454,12 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         _factSource == null ||
         _credentials == null ||
         _notifier == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const AppSystemBars(
+        child: Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
     }
 
-    final ready =
-        _onboardingComplete && _hasApiKey && _usageAccessSettled;
+    final ready = _onboardingComplete && _hasApiKey && _usageAccessSettled;
     final Widget page = ready
         ? StoryPage(
             story: _story,
@@ -475,11 +481,7 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
             onFinished: _onOnboardingFinished,
           );
 
-    return Column(
-      children: <Widget>[
-        Expanded(child: page),
-      ],
-    );
+    return Column(children: <Widget>[Expanded(child: page)]);
   }
 }
 

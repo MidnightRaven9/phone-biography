@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../domain/story.dart';
 import '../domain/tone.dart';
 import '../share/story_card.dart';
+import 'app_theme.dart';
 
 /// Shows tonight's story, or an empty state with a manual retry when the
 /// nightly generation had too little to work with.
@@ -121,7 +122,15 @@ class _StoryPageState extends State<StoryPage> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        StoryCard(story: story),
+        // The exported card is flat navy. On the grey page a one-pixel edge
+        // keeps its boundary visible; the frame is page chrome and is not
+        // part of the rendered PNG.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: AppTheme.cardEdge, width: 1),
+          ),
+          child: StoryCard(story: story),
+        ),
         const SizedBox(height: 12),
         Row(
           mainAxisSize: MainAxisSize.min,
