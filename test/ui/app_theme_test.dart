@@ -1,0 +1,118 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phone_biography/ui/app_theme.dart';
+
+double contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+}
+
+void main() {
+  test('theme is dark and uses the grey page surface', () {
+    final theme = AppTheme.dark;
+    expect(theme.brightness, Brightness.dark);
+    expect(theme.scaffoldBackgroundColor, AppTheme.page);
+    expect(theme.colorScheme.surface, AppTheme.surface);
+    expect(theme.colorScheme.onSurface, AppTheme.ink);
+    expect(theme.colorScheme.onSurfaceVariant, AppTheme.muted);
+    expect(theme.colorScheme.outline, AppTheme.outline);
+  });
+
+  test('text, accent and interactive borders meet WCAG AA', () {
+    expect(contrast(AppTheme.ink, AppTheme.page), greaterThanOrEqualTo(4.5));
+    expect(contrast(AppTheme.muted, AppTheme.page), greaterThanOrEqualTo(4.5));
+    expect(
+      contrast(AppTheme.ink, AppTheme.elevated),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      contrast(AppTheme.muted, AppTheme.elevated),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(contrast(AppTheme.page, AppTheme.accent), greaterThanOrEqualTo(4.5));
+    expect(
+      contrast(AppTheme.outline, AppTheme.page),
+      greaterThanOrEqualTo(3.0),
+    );
+    expect(
+      contrast(AppTheme.outline, AppTheme.elevated),
+      greaterThanOrEqualTo(3.0),
+    );
+  });
+
+  test('buttons, chips, inputs and popups use dark surfaces', () {
+    final theme = AppTheme.dark;
+    final filled = theme.filledButtonTheme.style!;
+    expect(filled.backgroundColor!.resolve(<WidgetState>{}), AppTheme.accent);
+    expect(filled.foregroundColor!.resolve(<WidgetState>{}), AppTheme.page);
+    expect(
+      filled.backgroundColor!.resolve(<WidgetState>{WidgetState.disabled}),
+      AppTheme.elevated,
+    );
+    expect(
+      filled.foregroundColor!.resolve(<WidgetState>{WidgetState.disabled}),
+      AppTheme.muted,
+    );
+
+    final outlined = theme.outlinedButtonTheme.style!;
+    final outlinedSide = outlined.side!.resolve(<WidgetState>{});
+    expect(outlinedSide, isNotNull);
+    expect(outlinedSide!.color, AppTheme.outline);
+    expect(
+      outlined.foregroundColor!.resolve(<WidgetState>{WidgetState.disabled}),
+      AppTheme.muted,
+    );
+
+    expect(theme.chipTheme.backgroundColor, AppTheme.elevated);
+    expect(theme.chipTheme.secondarySelectedColor, AppTheme.accent);
+    expect(theme.chipTheme.labelStyle?.color, AppTheme.ink);
+    expect(theme.chipTheme.secondaryLabelStyle?.color, AppTheme.page);
+    expect(theme.chipTheme.showCheckmark, isFalse);
+
+    expect(theme.inputDecorationTheme.filled, isTrue);
+    expect(theme.inputDecorationTheme.fillColor, AppTheme.elevated);
+    expect(theme.inputDecorationTheme.labelStyle?.color, AppTheme.muted);
+    expect(theme.inputDecorationTheme.hintStyle?.color, AppTheme.muted);
+    final enabledBorder =
+        theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder;
+    expect(enabledBorder.borderSide.color, AppTheme.outline);
+    final focusedBorder =
+        theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
+    expect(focusedBorder.borderSide.color, AppTheme.accent);
+    expect(theme.textSelectionTheme.cursorColor, AppTheme.accent);
+    expect(theme.textSelectionTheme.selectionHandleColor, AppTheme.accent);
+
+    expect(theme.snackBarTheme.backgroundColor, AppTheme.elevated);
+    expect(theme.snackBarTheme.contentTextStyle?.color, AppTheme.ink);
+    expect(theme.dialogTheme.backgroundColor, AppTheme.elevated);
+    expect(theme.dialogTheme.contentTextStyle?.color, AppTheme.ink);
+  });
+
+  test('system bars match the page with light icons', () {
+    final style = AppTheme.systemUiOverlayStyle;
+    expect(style.statusBarColor, AppTheme.page);
+    expect(style.systemNavigationBarColor, AppTheme.page);
+    expect(style.statusBarIconBrightness, Brightness.light);
+    expect(style.systemNavigationBarIconBrightness, Brightness.light);
+    expect(AppTheme.dark.appBarTheme.backgroundColor, AppTheme.page);
+    expect(AppTheme.dark.appBarTheme.foregroundColor, AppTheme.ink);
+  });
+
+  testWidgets('system bar wrapper keeps icons light without an AppBar', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: AppSystemBars(child: Scaffold())),
+    );
+    final region = tester.widget<AnnotatedRegion<SystemUiOverlayStyle>>(
+      find.byType(AnnotatedRegion<SystemUiOverlayStyle>).first,
+    );
+    expect(region.value.statusBarColor, AppTheme.page);
+    expect(region.value.statusBarIconBrightness, Brightness.light);
+    expect(region.value.systemNavigationBarIconBrightness, Brightness.light);
+  });
+}
