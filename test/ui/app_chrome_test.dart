@@ -86,4 +86,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(value, Tone.funny);
   });
+
+  testWidgets('tone segments keep a 44px pill inside a 48px tap target', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: ToneSelector(
+            value: Tone.honest,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final inkwells = find.byType(InkWell);
+    final pills = find.byType(AnimatedContainer);
+    expect(inkwells, findsNWidgets(Tone.values.length));
+    expect(pills, findsNWidgets(Tone.values.length));
+    for (var i = 0; i < Tone.values.length; i++) {
+      expect(tester.getSize(inkwells.at(i)).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(pills.at(i)).height, 44);
+    }
+  });
 }

@@ -37,24 +37,35 @@ class ToneSelector extends StatelessWidget {
               child: Semantics(
                 button: true,
                 selected: tone == value,
-                child: InkWell(
-                  onTap: () => onChanged(tone),
-                  borderRadius: BorderRadius.circular(10),
-                  child: AnimatedContainer(
-                    duration: duration,
-                    curve: Curves.easeOut,
-                    height: 44,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: tone == value ? AppTheme.accent : AppTheme.surface,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        tone.label,
-                        style: labelStyle.copyWith(
-                          color: tone == value ? AppTheme.page : AppTheme.muted,
+                // The 48px box is the tap target; the 44px pill is centered
+                // inside it with 2px of clearance above and below.
+                child: SizedBox(
+                  height: 48,
+                  child: InkWell(
+                    onTap: () => onChanged(tone),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: AnimatedContainer(
+                        duration: duration,
+                        curve: Curves.easeOut,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color:
+                              tone == value ? AppTheme.accent : AppTheme.surface,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tone.label,
+                            style: labelStyle.copyWith(
+                              color: tone == value
+                                  ? AppTheme.page
+                                  : AppTheme.muted,
+                            ),
+                          ),
                         ),
                       ),
                     ),
