@@ -6,10 +6,23 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+Past stories can now be reopened: tap any entry in Settings to see that day's
+card again and save or share it.
+
 ### Added
 
 - Past stories can be reopened from Settings, with the same Save and Share
   actions as tonight's entry.
+
+### Fixed
+
+- A failed Save or Share now shows a message and keeps the action retryable.
+- Removing the API key closes an open archived story and returns to key setup.
+- A malformed stored archive preference no longer prevents the app from
+  starting.
+- Public documentation now matches what the app actually collects and sends.
 
 ## [1.0.0] - 2026-12-05
 
@@ -54,5 +67,6 @@ written online and exported as a shareable card.
   the API key. Local stories in the debug install are erased by that uninstall.
 - Android 11 or newer on 64-bit ARM is required.
 
-[Unreleased]: https://github.com/MidnightRaven9/phone-biography/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/MidnightRaven9/phone-biography/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.1.0
 [1.0.0]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.0.0
