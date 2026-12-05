@@ -128,107 +128,124 @@ class _OnboardingPageState extends State<OnboardingPage> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              const AppPageHeader(eyebrow: 'PHONE BIOGRAPHY', title: 'Welcome'),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    const SizedBox(height: 24),
-                    Text(
-                      'Every night your phone gathers a few rough details about its '
-                      'day and turns them into a short, first-person story. Writing '
-                      'happens online.',
-                      style: textTheme.bodyLarge,
-                    ),
-                    const SizedBox(height: 40),
-                    _step(
-                      index: '01',
-                      label: 'Usage access',
-                      children: <Widget>[
-                        Text(
-                          'Lets the app count screen pickups. No app content, exact '
-                          'times or places are kept. Denying it just leaves fewer '
-                          'details for the story.',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        OutlinedButton.icon(
-                          onPressed: _busy ? null : _openUsageSettings,
-                          icon: const Icon(Icons.open_in_new_rounded),
-                          label: const Text('Open usage settings'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 40),
-                    _step(
-                      index: '02',
-                      label: 'Voice',
-                      children: <Widget>[
-                        ToneSelector(value: _tone, onChanged: _setTone),
-                      ],
-                    ),
-                    const SizedBox(height: 40),
-                    _step(
-                      index: '03',
-                      label: 'Story service',
-                      children: <Widget>[
-                        Text(
-                          'Stories are written online by OpenRouter. Only sanitized '
-                          'counts and rough context are sent. Your API key stays on '
-                          'this device.',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        TextField(
-                          controller: _apiKeyController,
-                          obscureText: _obscureKey,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          textInputAction: TextInputAction.done,
-                          decoration: InputDecoration(
-                            labelText: 'OpenRouter API key',
-                            prefixIcon: const Icon(Icons.key_rounded),
-                            suffixIcon: IconButton(
-                              icon: Icon(
-                                _obscureKey
-                                    ? Icons.visibility
-                                    : Icons.visibility_off,
+      body: AppBackdrop(
+        child: SafeArea(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                const AppPageHeader(
+                  eyebrow: 'PHONE BIOGRAPHY',
+                  title: 'Welcome',
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppTheme.gutter,
+                    0,
+                    AppTheme.gutter,
+                    AppTheme.space10,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      const SizedBox(height: AppTheme.space6),
+                      Text(
+                        'Every night your phone gathers a few rough details '
+                        'about its day and turns them into a short, '
+                        'first-person story. Writing happens online.',
+                        style: textTheme.bodyLarge,
+                      ),
+                      const SizedBox(height: AppTheme.space8),
+                      _step(
+                        index: '01',
+                        label: 'Usage access',
+                        children: <Widget>[
+                          Text(
+                            'Lets the app count screen pickups. No app content, '
+                            'exact times or places are kept. Denying it just '
+                            'leaves fewer details for the story.',
+                            style: textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: AppTheme.space4),
+                          OutlinedButton.icon(
+                            onPressed: _busy ? null : _openUsageSettings,
+                            icon: const Icon(
+                              Icons.open_in_new_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Open usage settings'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.space8),
+                      _step(
+                        index: '02',
+                        label: 'Voice',
+                        children: <Widget>[
+                          ToneSelector(value: _tone, onChanged: _setTone),
+                        ],
+                      ),
+                      const SizedBox(height: AppTheme.space8),
+                      _step(
+                        index: '03',
+                        label: 'Story service',
+                        children: <Widget>[
+                          Text(
+                            'Stories are written online by OpenRouter. Only '
+                            'sanitized counts and rough context are sent. Your '
+                            'API key stays on this device.',
+                            style: textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: AppTheme.space4),
+                          TextField(
+                            controller: _apiKeyController,
+                            obscureText: _obscureKey,
+                            autocorrect: false,
+                            enableSuggestions: false,
+                            textInputAction: TextInputAction.done,
+                            decoration: InputDecoration(
+                              labelText: 'OpenRouter API key',
+                              prefixIcon: const Icon(Icons.key_rounded),
+                              suffixIcon: IconButton(
+                                tooltip: _obscureKey
+                                    ? 'Show API key'
+                                    : 'Hide API key',
+                                icon: Icon(
+                                  _obscureKey
+                                      ? Icons.visibility
+                                      : Icons.visibility_off,
+                                ),
+                                onPressed: () => setState(
+                                  () => _obscureKey = !_obscureKey,
+                                ),
                               ),
-                              onPressed: () =>
-                                  setState(() => _obscureKey = !_obscureKey),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
+                          const SizedBox(height: AppTheme.space4),
+                          FilledButton.icon(
                             onPressed: (_canContinue && !_busy)
                                 ? _finish
                                 : null,
-                            icon: const Icon(Icons.arrow_forward_rounded),
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 18,
+                            ),
                             label: const Text('Continue'),
                           ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  /// A numbered editorial step: brass index, exact label, then its controls.
+  /// A numbered editorial step: violet index, serif label, then its controls.
   Widget _step({
     required String index,
     required String label,
@@ -236,20 +253,51 @@ class _OnboardingPageState extends State<OnboardingPage> {
   }) {
     final textTheme = Theme.of(context).textTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text(
-              index,
-              style: AppType.eyebrow.copyWith(color: AppTheme.accent),
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppTheme.accentWash,
+                borderRadius: AppRadius.controlAll,
+                border: Border.all(
+                  color: AppTheme.accent.withValues(alpha: 0.35),
+                ),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Text(
+                    index,
+                    style: AppType.eyebrow.copyWith(
+                      color: AppTheme.accent,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(width: 10),
-            Flexible(child: Text(label, style: textTheme.titleMedium)),
+            const SizedBox(width: AppTheme.space3),
+            Flexible(
+              child: Text(
+                label,
+                style: textTheme.titleLarge,
+              ),
+            ),
           ],
         ),
-        const SizedBox(height: 16),
-        ...children,
+        const SizedBox(height: AppTheme.space3),
+        AppPanel(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
       ],
     );
   }

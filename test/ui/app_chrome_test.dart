@@ -116,6 +116,62 @@ void main() {
     expect(value, Tone.funny);
   });
 
+  testWidgets('selected voice carries a check icon as well as the violet fill', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: Scaffold(
+          body: ToneSelector(value: Tone.honest, onChanged: (_) {}),
+        ),
+      ),
+    );
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('honest'),
+          matching: find.byType(AnimatedContainer),
+        ),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text('funny'),
+          matching: find.byType(AnimatedContainer),
+        ),
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('tone selector honors reduced motion', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: Scaffold(
+          body: ToneSelector(value: Tone.honest, onChanged: (_) {}),
+        ),
+      ),
+    );
+    final pills = tester.widgetList<AnimatedContainer>(
+      find.byType(AnimatedContainer),
+    );
+    expect(pills, isNotEmpty);
+    for (final pill in pills) {
+      expect(pill.duration, Duration.zero);
+    }
+  });
+
   testWidgets('tone segments keep a 44px pill inside a 48px tap target', (
     tester,
   ) async {

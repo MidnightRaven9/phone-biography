@@ -8,27 +8,54 @@ class LoadingPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppSystemBars(
-        child: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('PHONE BIOGRAPHY', style: AppType.eyebrow),
-                  const SizedBox(height: 12),
-                  Text('Phone Biography', style: Theme.of(context).textTheme.displaySmall),
-                  const SizedBox(height: 28),
-                  const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+    child: Scaffold(
+      body: AppBackdrop(
+        child: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentWash,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: AppTheme.accent.withValues(alpha: 0.35),
+                    ),
                   ),
-                  const SizedBox(height: 16),
-                  Text("Preparing tonight's entry", style: Theme.of(context).textTheme.bodySmall),
-                ],
-              ),
+                  child: const Icon(
+                    Icons.auto_stories_outlined,
+                    size: 28,
+                    color: AppTheme.accent,
+                  ),
+                ),
+                const SizedBox(height: AppTheme.space5),
+                Text('PHONE BIOGRAPHY', style: AppType.eyebrow),
+                const SizedBox(height: AppTheme.space3),
+                Text(
+                  'Phone Biography',
+                  style: Theme.of(context).textTheme.displaySmall,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppTheme.space8),
+                const SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(height: AppTheme.space4),
+                Text(
+                  "Preparing tonight's entry",
+                  style: Theme.of(context).textTheme.bodySmall,
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }

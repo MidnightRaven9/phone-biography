@@ -14,6 +14,7 @@ import 'package:phone_biography/ui/day_label.dart';
 import 'package:phone_biography/ui/onboarding_page.dart';
 import 'package:phone_biography/ui/settings_page.dart';
 import 'package:phone_biography/ui/story_page.dart';
+import 'package:phone_biography/ui/story_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fact_fixtures.dart';
@@ -48,7 +49,7 @@ void main() {
     expect(retries, 1);
   });
 
-  testWidgets('a story shows the card preview and save/share actions', (
+  testWidgets('a story shows the reading surface and save/share actions', (
     tester,
   ) async {
     var saves = 0;
@@ -70,7 +71,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.byType(StoryCard), findsOneWidget);
+    expect(find.byType(StorySurface), findsOneWidget);
+    expect(find.byType(StoryCard), findsNothing);
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
 
@@ -118,7 +120,7 @@ void main() {
     expect(find.text('Narrator voice'), findsNothing);
     expect(find.text('Rewrite in this voice'), findsNothing);
     expect(find.byTooltip('Settings'), findsNothing);
-    expect(find.byType(StoryCard), findsOneWidget);
+    expect(find.byType(StorySurface), findsOneWidget);
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
@@ -203,6 +205,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('funny'));
     await tester.pumpAndSettle();
     expect(chosen, Tone.funny);
@@ -212,7 +215,7 @@ void main() {
     expect(rewrites, 1);
   });
 
-  testWidgets('story page keeps actions outside the scaled card', (
+  testWidgets('story page reading surface is not scaled into a card', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -232,28 +235,26 @@ void main() {
     expect(find.text('Tonight'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
+    // Neither the actions nor tonight's story live inside a scaled box: the
+    // export card is the only thing rendered at a fixed size, and it is not
+    // part of this screen.
     expect(
       find.ancestor(of: find.text('Save'), matching: find.byType(FittedBox)),
       findsNothing,
     );
+    expect(find.byType(StorySurface), findsOneWidget);
+    expect(find.byType(StoryCard), findsNothing);
     expect(
       find.ancestor(
-        of: find.byType(StoryCard),
+        of: find.byType(StorySurface),
         matching: find.byType(FittedBox),
       ),
-      findsOneWidget,
+      findsNothing,
     );
 
-    final cardDefaults = tester.widgetList<DefaultTextStyle>(
-      find.ancestor(
-        of: find.byType(StoryCard),
-        matching: find.byType(DefaultTextStyle),
-      ),
-    );
-    expect(
-      cardDefaults.any((style) => style.style.fontFamily == 'Roboto'),
-      isTrue,
-    );
+    final surfaceContext = tester.element(find.byType(StorySurface));
+    final surface = surfaceContext.widget as StorySurface;
+    expect(surface.story.title, 'The day I was mostly a paperweight');
   });
 
   testWidgets('story page fits a narrow phone without overflow', (
@@ -327,6 +328,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(finished, 0);
@@ -341,6 +343,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
@@ -380,6 +383,7 @@ void main() {
               widget.axisDirection == AxisDirection.down,
         ),
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
@@ -451,6 +455,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('quiet'));
     await tester.pumpAndSettle();
     expect(await store.loadTone(), Tone.quiet);
@@ -492,6 +497,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Open usage settings'));
     await tester.pumpAndSettle();
     expect(calls.map((call) => call.method), contains('openUsageSettings'));
@@ -529,6 +535,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'sk-new');
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -539,6 +546,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save key'));
     await tester.pumpAndSettle();
 
@@ -580,6 +588,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('No API key saved'), findsOneWidget);
   });
@@ -612,6 +621,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('No saved stories yet.'), findsOneWidget);
 
     await archive.save(
@@ -632,6 +642,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Written while away'), findsOneWidget);
   });
 
@@ -679,6 +690,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     final row = find
         .ancestor(
           of: find.text('The older entry'),
@@ -695,7 +707,7 @@ void main() {
     expect(find.text('Rewrite in this voice'), findsNothing);
     expect(
       find.descendant(
-        of: find.byType(StoryCard),
+        of: find.byType(StorySurface),
         matching: find.text('The body that belongs to the older entry.'),
       ),
       findsOneWidget,
@@ -750,6 +762,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     expect(find.text('Story service'), findsOneWidget);
     expect(find.text('API key saved'), findsOneWidget);
 
@@ -761,6 +774,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'sk-new');
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -771,6 +785,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Save key'));
     await tester.pumpAndSettle();
     expect(await credentials.loadKey(), 'sk-new');
@@ -783,6 +798,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove key'));
     await tester.pumpAndSettle();
     expect(await credentials.loadKey(), isNull);
@@ -827,18 +843,21 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Voice'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Story service'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Story service'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Past stories'),
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Past stories'), findsOneWidget);
     expect(find.textContaining('A very long title'), findsOneWidget);
     expect(
@@ -882,6 +901,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'sk-test');
     await tester.pump();
     await tester.scrollUntilVisible(
@@ -889,6 +909,7 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.pumpAndSettle();
     expect(find.text('Save key'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -12,7 +12,7 @@
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/11)
 [![Flutter 3.50.1](https://img.shields.io/badge/Flutter-3.50.1-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 
-[![Download APK](https://img.shields.io/badge/Download-APK-E6B85C?style=for-the-badge&logo=android&logoColor=111527)](https://github.com/MidnightRaven9/phone-biography/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-APK-A78BFA?style=for-the-badge&logo=android&logoColor=0B0A0F)](https://github.com/MidnightRaven9/phone-biography/releases/latest)
 
 </div>
 

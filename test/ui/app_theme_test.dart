@@ -11,6 +11,7 @@ import 'package:phone_biography/share/story_card.dart';
 import 'package:phone_biography/ui/app_theme.dart';
 import 'package:phone_biography/ui/onboarding_page.dart';
 import 'package:phone_biography/ui/story_page.dart';
+import 'package:phone_biography/ui/story_surface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fact_fixtures.dart';
@@ -23,7 +24,7 @@ double contrast(Color a, Color b) {
 }
 
 void main() {
-  test('theme is dark and uses the grey page surface', () {
+  test('theme is dark and uses the Midnight Violet page surface', () {
     final theme = AppTheme.dark;
     expect(theme.brightness, Brightness.dark);
     expect(theme.scaffoldBackgroundColor, AppTheme.page);
@@ -105,7 +106,7 @@ void main() {
 
   test('buttons and text fields match the literary geometry', () {
     final theme = AppTheme.dark;
-    const radius = BorderRadius.all(Radius.circular(10));
+    const radius = AppRadius.controlAll;
 
     void expectButton(ButtonStyle style, double minimumHeight) {
       expect(
@@ -119,7 +120,7 @@ void main() {
 
     expectButton(theme.filledButtonTheme.style!, 48);
     expectButton(theme.outlinedButtonTheme.style!, 48);
-    expectButton(theme.textButtonTheme.style!, 44);
+    expectButton(theme.textButtonTheme.style!, 48);
 
     final enabledBorder =
         theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder;
@@ -180,7 +181,7 @@ void main() {
     expect(Theme.of(context).brightness, Brightness.dark);
   });
 
-  testWidgets('story preview paints the card edge above the card', (
+  testWidgets('story surface is the violet hero panel, not the export card', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -195,20 +196,30 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final frames = tester.widgetList<DecoratedBox>(
-      find.ancestor(
-        of: find.byType(StoryCard),
-        matching: find.byType(DecoratedBox),
-      ),
+
+    // The in-app story is the reading surface. The fixed-size navy export
+    // card is only produced on Save/Share and never embedded in this screen.
+    expect(find.byType(StorySurface), findsOneWidget);
+    expect(find.byType(StoryCard), findsNothing);
+
+    final container = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byType(StorySurface),
+            matching: find.byType(Container),
+          )
+          .first,
     );
-    // A background border sits under the card, which paints over it, so the
-    // frame disappears against the grey page. Paint it in the foreground.
-    final frame = frames.firstWhere(
-      (decorated) => decorated.position == DecorationPosition.foreground,
-    );
-    final border = (frame.decoration as BoxDecoration).border! as Border;
-    expect(border.top.color, AppTheme.cardEdge);
+    final decoration = container.decoration! as BoxDecoration;
+    expect(decoration.borderRadius, AppRadius.heroAll);
+    final border = decoration.border! as Border;
+    expect(border.top.color, AppTheme.divider);
     expect(border.top.width, 1);
+    expect(decoration.gradient, isA<LinearGradient>());
+    expect(
+      (decoration.gradient! as LinearGradient).colors,
+      <Color>[AppTheme.elevated, AppTheme.surface],
+    );
   });
 
   testWidgets('onboarding page inherits the dark scaffold', (tester) async {

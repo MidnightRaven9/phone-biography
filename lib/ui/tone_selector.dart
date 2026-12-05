@@ -4,6 +4,9 @@ import '../domain/tone.dart';
 import 'app_theme.dart';
 
 /// The grouped narrator-voice control shared by all three screens.
+///
+/// Selection is carried by fill, label weight and a check icon, so it never
+/// depends on color alone.
 class ToneSelector extends StatelessWidget {
   const ToneSelector({
     required this.value,
@@ -16,19 +19,17 @@ class ToneSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labelStyle = Theme.of(context).textTheme.labelLarge!.copyWith(
-      fontSize: 13,
-    );
+    final baseLabel = Theme.of(context).textTheme.labelLarge!;
     final duration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
-        : const Duration(milliseconds: 140);
+        : const Duration(milliseconds: 180);
 
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(AppTheme.space1),
       decoration: BoxDecoration(
-        color: AppTheme.surface,
+        color: AppTheme.page,
         border: Border.all(color: AppTheme.divider, width: 1),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
@@ -43,27 +44,50 @@ class ToneSelector extends StatelessWidget {
                   height: 48,
                   child: InkWell(
                     onTap: () => onChanged(tone),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: AppRadius.controlAll,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: AnimatedContainer(
                         duration: duration,
-                        curve: Curves.easeOut,
+                        curve: Curves.easeOutCubic,
                         height: 44,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color:
-                              tone == value ? AppTheme.accent : AppTheme.surface,
-                          borderRadius: BorderRadius.circular(10),
+                          color: tone == value
+                              ? AppTheme.accent
+                              : AppTheme.page,
+                          borderRadius: AppRadius.controlAll,
                         ),
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(
-                            tone.label,
-                            style: labelStyle.copyWith(
-                              color: tone == value
-                                  ? AppTheme.page
-                                  : AppTheme.muted,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (tone == value) ...<Widget>[
+                                  const ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.check_rounded,
+                                      size: 14,
+                                      color: AppTheme.page,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppTheme.space1),
+                                ],
+                                Text(
+                                  tone.label,
+                                  style: baseLabel.copyWith(
+                                    fontSize: 13,
+                                    fontWeight: tone == value
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: tone == value
+                                        ? AppTheme.page
+                                        : AppTheme.muted,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

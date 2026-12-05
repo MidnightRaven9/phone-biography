@@ -98,6 +98,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('funny'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('funny'));
@@ -139,6 +140,7 @@ void main() {
               widget.axisDirection == AxisDirection.down,
         ),
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
 
@@ -196,6 +198,7 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove key'));
     await tester.pumpAndSettle();
 
@@ -238,6 +241,7 @@ void main() {
       200,
       scrollable: scrollable,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Remove key'));
     await tester.pump();
     await store.deleteStarted.future;
@@ -247,6 +251,7 @@ void main() {
       200,
       scrollable: scrollable,
     );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Archived entry'));
     await tester.pumpAndSettle();
 

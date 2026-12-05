@@ -39,8 +39,8 @@ The renderer loads:
 - Roboto and MaterialIcons from the Flutter SDK's cached DevTools fonts at
   `$FLUTTER_ROOT/bin/cache/dart-sdk/bin/resources/devtools/assets/fonts`.
 
-Roboto is only needed for the card preview and export, which use platform
-defaults. `FLUTTER_ROOT` is set by `flutter test`. A font-metric test fails if a
+Roboto is only needed for the exported card, which uses platform defaults.
+`FLUTTER_ROOT` is set by `flutter test`. A font-metric test fails if a
 family falls back to Ahem (the test-only box font), so a broken run cannot
 quietly produce square glyphs.
 
