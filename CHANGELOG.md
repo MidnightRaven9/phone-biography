@@ -6,6 +6,18 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-05
+
+### Fixed
+
+- The "Battery reliability" button in Settings now opens this app's Android
+  battery settings, where the owner can switch between Optimized and
+  Unrestricted. It previously did nothing on most devices: it fired the
+  one-shot exemption dialog with the package in the wrong place, which is a
+  no-op once the app is exempt and cannot undo an exemption. Failures to
+  open any settings screen are now reported in the app instead of silently
+  doing nothing.
+
 ## [1.2.0] - 2026-12-05
 
 A visual redesign: the whole interface is now "Midnight Violet" — near-black
@@ -89,7 +101,8 @@ written online and exported as a shareable card.
   the API key. Local stories in the debug install are erased by that uninstall.
 - Android 11 or newer on 64-bit ARM is required.
 
-[Unreleased]: https://github.com/MidnightRaven9/phone-biography/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/MidnightRaven9/phone-biography/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.2.1
 [1.2.0]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.2.0
 [1.1.0]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.1.0
 [1.0.0]: https://github.com/MidnightRaven9/phone-biography/releases/tag/v1.0.0
