@@ -81,6 +81,20 @@ and the APK contains the bundled fonts and launcher assets.
 
 ## If a release fails
 
-Re-run the workflow for the same tag if the failure was transient. If the
-signed artifact or notes are wrong, do not delete a public tag silently. Fix the
-commit, ask the owner, and publish a new patch version with a new tag.
+If the run failed before the GitHub Release was published, fix the workflow on
+`master`, merge it, and dispatch the fixed workflow against the existing tag:
+
+```bash
+gh workflow run release.yml \
+  --repo MidnightRaven9/phone-biography \
+  --ref master \
+  -f tag=vX.Y.Z
+```
+
+The dispatch checks out the tag commit, builds and signs from that exact source,
+and creates the release for the tag. The tag itself does not move.
+
+Re-run the same tag if the failure was transient. If the signed artifact or
+notes are wrong after a release is published, do not delete a public tag
+silently. Fix the commit, ask the owner, and publish a new patch version with a
+new tag.
