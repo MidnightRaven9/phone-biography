@@ -6,9 +6,9 @@ describes exactly what leaves the device and what does not.
 
 ## What stays on your device
 
-- Your OpenRouter API key. It is stored through Android Keystore-backed secure
-  storage (`flutter_secure_storage`) and is never written to SharedPreferences,
-  logs, screenshots, or exported cards.
+- Your OpenRouter API key. It is stored in app-private storage encrypted with an
+  Android Keystore key (`flutter_secure_storage`), never in plaintext, logs,
+  screenshots, or exported cards.
 - Your story archive and the generated PNG files. They are saved locally and
   are only shared when you choose Save or Share.
 - The coarse day facts collected from Android usage access. The app keeps them
@@ -20,24 +20,27 @@ When a story is generated, the app sends an HTTPS request to:
 
 `https://openrouter.ai/api/v1/chat/completions`
 
-The request contains the selected voice and a prompt built from sanitized
-facts:
+The request contains the selected voice, the OpenRouter model name, and a
+prompt built from sanitized facts:
 
 - Rough pickup and screen-time counts.
-- Rounded screen-off, face-down, and movement durations.
+- Rounded screen-off, face-down, and movement durations. Face-down time is
+  currently always reported as zero; the app does not collect it.
 - A light-level bucket (for example, dim, indoor, or bright).
-- A battery bucket and whether the phone was charging.
+- A battery bucket as a quarter (empty to full). Charging state is not sent.
 - A rough time-of-day phase, such as early or late.
-- The local date key used to title the entry.
+- The narrator voice.
 
 The prompt does **not** contain app names, notification text, message content,
 web addresses, exact clock times, place names, street addresses, contact names,
-or a description of your routines. The sanitizer and prompt builder are covered
-by tests that treat those values as a redaction gate.
+the local date key, or a description of your routines. The sanitizer and prompt
+builder are covered by tests that treat those values as a redaction gate.
 
-OpenRouter and the model provider it routes to process that request under their
-own terms and privacy policy. Phone Biography has no control over that
-processing and is not affiliated with OpenRouter.
+Your API key travels in the request's `Authorization: Bearer` header so
+OpenRouter can authenticate the call. It is not part of the prompt. OpenRouter
+and the model provider it routes to process that request under their own terms
+and privacy policy. Phone Biography has no control over that processing and is
+not affiliated with OpenRouter.
 
 ## What is never collected
 

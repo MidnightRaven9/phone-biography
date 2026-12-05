@@ -42,7 +42,7 @@ flutter test
 flutter build apk --debug
 ```
 
-All three must pass. `flutter test` currently runs 154 tests; the screenshot
+All three must pass. `flutter test` currently runs 159 tests; the screenshot
 renderer under `tool/screenshots/` is separate and is not part of that count.
 
 If you change a screen, regenerate the committed screenshots:
@@ -70,8 +70,8 @@ in `docs/screenshots/`.
 - No analytics, telemetry, or crash-reporting SDK.
 - No app names, notification content, exact clock times, place names,
   addresses, or routines may enter a prompt, log, screenshot, or story.
-- The API key stays in platform secure storage. Never move it to
-  SharedPreferences, a file, a log, or a screenshot.
+- The API key stays in Keystore-encrypted, app-private storage. Never move it
+  to plaintext preferences, a file, a log, or a screenshot.
 - The only network destination is the OpenRouter chat-completions endpoint.
 
 ## Signing and releases

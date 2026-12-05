@@ -19,8 +19,8 @@
 ## What it is
 
 Phone Biography notices how your phone spent its day — how often it was picked
-up, how long the screen stayed on, when it lay face down — and turns those dry
-counts into a short bedtime story. Every night at 22:00 the phone narrates its
+up and how long the screen stayed on — and turns those dry counts into a short
+bedtime story. Every night at 22:00 the phone narrates its
 own day in the first person: dramatic, dry, or quietly honest, depending on the
 voice you choose.
 
@@ -57,11 +57,11 @@ They are not mockups.
 - **Online narration.** Stories are written by a free model through
   [OpenRouter](https://openrouter.ai) and validated against a word range before
   they are saved.
-- **Redacted day facts.** Rounded pickup counts, screen time, face-down and
-  movement durations, a light bucket, a battery bucket, and a rough time of day
-  are all the generator receives.
+- **Redacted day facts.** Rounded pickup counts, screen time, movement
+  duration, a light bucket, a battery bucket, and a rough time of day are all
+  the generator receives.
 - **A key that stays put.** The OpenRouter API key lives in Android
-  Keystore-backed secure storage, never in SharedPreferences or logs.
+  Keystore-encrypted, app-private storage, never in plaintext or logs.
 - **A shareable card.** Save or share an exact 1080x1920 PNG with the date,
   story, and app mark.
 - **A heads-up when it's ready.** One notification channel, one permission ask,
@@ -94,8 +94,9 @@ They are not mockups.
   addresses, or routines are sent.
 - No analytics, telemetry, advertising ID, or crash-reporting SDK.
 - No account, contacts, calendar, photos, microphone, or location access.
-- The API key is held in Android Keystore-backed secure storage and is never
-  written to a file, a log, or a screenshot.
+- The API key is held in Android Keystore-encrypted, app-private storage and
+  never written in plaintext to a file, a log, or a screenshot. It travels only
+  in the `Authorization` header of the OpenRouter request.
 
 Read [PRIVACY.md](PRIVACY.md) for the full data flow, including what OpenRouter
 receives and the app's permissions.
@@ -177,10 +178,11 @@ flutter analyze
 flutter test
 ```
 
-At v1.0.0 the suite is **154 tests**. It covers fact redaction, prompt
+At v1.1.0 the suite is **159 tests**. It covers fact redaction, prompt
 construction, the 22:00 generation window and retry decisions, secure key
-storage, archive behavior, card rendering, notification wiring, and the exact
-user-facing labels on the story, settings, and onboarding screens.
+storage, archive behavior, card rendering, notification wiring, reopening past
+stories, and the exact user-facing labels on the story, settings, and onboarding
+screens.
 
 The screenshot renderer is separate from that suite:
 
@@ -194,10 +196,11 @@ Inter, and Roboto faces are loaded rather than a test fallback. See
 
 ## Project status
 
-Version **1.0.0** is the first public release. The app is Android-only. Release
-APKs are built and signed by GitHub Actions from the tagged commit; installation
-on a physical device is not automated, so the project makes no claim of
-device-level verification beyond the automated build, unit, and widget tests.
+Version **1.1.0** adds reopening past stories and is the current public
+release; **1.0.0** was the first. The app is Android-only. Release APKs are
+built and signed by GitHub Actions from the tagged commit; installation on a
+physical device is not automated, so the project makes no claim of device-level
+verification beyond the automated build, unit, and widget tests.
 
 ## Contributing
 

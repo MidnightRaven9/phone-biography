@@ -1,7 +1,8 @@
 # Releasing Phone Biography
 
-Releases are built and signed by GitHub Actions from an annotated `v*` tag.
-No release APK is produced on a developer phone.
+Releases are built and signed by GitHub Actions from an annotated `v*` tag, and
+that CI artifact is the only supported release path. A local release build is
+possible for maintainers, but it is not what gets published.
 
 ## Signing secrets
 
