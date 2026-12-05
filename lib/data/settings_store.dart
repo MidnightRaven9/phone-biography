@@ -17,6 +17,10 @@ class SettingsStore {
   /// SharedPreferences key marking that onboarding was finished.
   static const String onboardingCompleteKey = 'onboardingComplete';
 
+  /// SharedPreferences key marking that the one-time legacy model cleanup has
+  /// completed.
+  static const String legacyCleanupCompleteKey = 'legacyCleanupComplete';
+
   /// Voice used when no tone has been chosen yet.
   static const Tone defaultTone = Tone.honest;
 
@@ -41,6 +45,13 @@ class SettingsStore {
 
   Future<void> saveOnboardingComplete(bool complete) =>
       prefs.setBool(onboardingCompleteKey, complete);
+
+  /// Whether the one-time legacy model cleanup has run to completion.
+  Future<bool> loadLegacyCleanupComplete() async =>
+      prefs.getBool(legacyCleanupCompleteKey) ?? false;
+
+  Future<void> saveLegacyCleanupComplete(bool complete) =>
+      prefs.setBool(legacyCleanupCompleteKey, complete);
 
   /// Whether onboarding finished.
   ///

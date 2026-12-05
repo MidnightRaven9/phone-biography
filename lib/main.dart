@@ -143,10 +143,10 @@ void _nightlyCallbackDispatcher() {
         return true;
       }
       final client = http.Client();
-      final generator = StoryGenerator(
-        OpenRouterTextEngine(client: client, credentials: credentials),
-      );
       try {
+        final generator = StoryGenerator(
+          OpenRouterTextEngine(client: client, credentials: credentials),
+        );
         await generateStoryOnce(
           repository: FactRepository(MethodChannelFactSource()),
           archive: StoryArchive(prefs),
@@ -239,8 +239,9 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final notifier = widget.notifier ?? const _MethodChannelStoryNotifier();
 
     // One-time best-effort cleanup of artifacts left behind by installs that
-    // shipped the retired on-device model path. Never blocks boot.
-    unawaited(LegacyModelCleanup().run());
+    // shipped the retired on-device model path. Never blocks boot; the
+    // completion flag is only written after a pass that did not throw.
+    unawaited(runLegacyModelCleanupOnce(settings: settings));
 
     final onboardingComplete = await settings.loadOnboardingComplete();
     final tone = await settings.loadTone();
@@ -359,7 +360,16 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     } catch (_) {}
 
     final completed = await settings.loadOnboardingComplete();
-    final key = credentials == null ? null : await credentials.loadKey();
+    String? key;
+    if (credentials != null) {
+      try {
+        key = await credentials.loadKey();
+      } catch (_) {
+        // A failed re-read must not strand the shell: treat it as no key, but
+        // keep the completion state so routing still settles.
+        key = null;
+      }
+    }
     if (!mounted) return;
     setState(() {
       _onboardingComplete = completed;
@@ -396,20 +406,24 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     await sharer.share(bytes);
   }
 
-  void _openSettings(BuildContext context) {
+  Future<void> _openSettings(BuildContext context) async {
     final settings = _settings;
     final archive = _archive;
     final factSource = _factSource;
-    if (settings == null || archive == null || factSource == null) {
+    final credentials = _credentials;
+    if (settings == null ||
+        archive == null ||
+        factSource == null ||
+        credentials == null) {
       return;
     }
     _settingsEntryContext = context;
-    Navigator.of(context).push<void>(
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => SettingsPage(
           settings: settings,
           archive: archive,
-          credentials: _credentials!,
+          credentials: credentials,
           hasUsageAccess: factSource.hasUsageAccess,
           openUsageSettings: factSource.openUsageSettings,
           openBatteryOptimizationSettings:
@@ -418,6 +432,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         ),
       ),
     );
+    // A voice change made in Settings must be reflected in the shell as soon
+    // as the route pops; the story page would otherwise show a stale choice.
+    if (!mounted) return;
+    final tone = await settings.loadTone();
+    if (mounted) setState(() => _tone = tone);
   }
 
   /// Key removal in Settings: drop the shell into key setup again without
@@ -442,9 +461,8 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       title: 'Phone Biography',
       theme: AppTheme.dark,
       home: Builder(builder: _buildHome),
-      builder: (context, child) => AppSystemBars(
-        child: child ?? const SizedBox.shrink(),
-      ),
+      builder: (context, child) =>
+          AppSystemBars(child: child ?? const SizedBox.shrink()),
     );
   }
 

@@ -81,13 +81,25 @@ class _SettingsPageState extends State<SettingsPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The system usage-access screen lives outside this app, so returning to
-    // the Settings page is the moment to re-read the grant.
-    if (state == AppLifecycleState.resumed && mounted) _loadUsageAccess();
+    // the Settings page is the moment to re-read the grant. Stories can also
+    // have been generated in the background while Settings was covered, so the
+    // archive is refreshed at the same time.
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadUsageAccess();
+      _loadArchive();
+    }
   }
 
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
-    final key = await widget.credentials.loadKey();
+    String? key;
+    try {
+      key = await widget.credentials.loadKey();
+    } catch (_) {
+      // A secure-storage read failure is treated as "no saved key"; the page
+      // still renders and the owner can save a new key.
+      key = null;
+    }
     if (!mounted) return;
     setState(() {
       _tone = tone;
@@ -142,7 +154,14 @@ class _SettingsPageState extends State<SettingsPage>
     try {
       await widget.credentials.saveKey(key);
       if (!mounted) return;
+      // Only a successful save clears the field and reports the key as saved.
+      _apiKeyController.clear();
       setState(() => _hasSavedKey = true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save the key. Try again.")),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -220,9 +239,7 @@ class _SettingsPageState extends State<SettingsPage>
                   const SectionLabel(label: 'Story service'),
                   const SizedBox(height: 16),
                   StatusLine(
-                    text: _hasSavedKey
-                        ? 'API key saved'
-                        : 'No API key saved',
+                    text: _hasSavedKey ? 'API key saved' : 'No API key saved',
                     active: _hasSavedKey,
                   ),
                   const SizedBox(height: 16),
@@ -237,9 +254,7 @@ class _SettingsPageState extends State<SettingsPage>
                       prefixIcon: const Icon(Icons.key_rounded),
                       suffixIcon: IconButton(
                         icon: Icon(
-                          _obscureKey
-                              ? Icons.visibility
-                              : Icons.visibility_off,
+                          _obscureKey ? Icons.visibility : Icons.visibility_off,
                         ),
                         onPressed: () =>
                             setState(() => _obscureKey = !_obscureKey),
@@ -250,7 +265,8 @@ class _SettingsPageState extends State<SettingsPage>
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: (_busy || _apiKeyController.text.trim().isEmpty)
+                      onPressed:
+                          (_busy || _apiKeyController.text.trim().isEmpty)
                           ? null
                           : _saveKey,
                       child: const Text('Save key'),
@@ -258,12 +274,15 @@ class _SettingsPageState extends State<SettingsPage>
                   ),
                   if (_hasSavedKey) ...<Widget>[
                     const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: _busy ? null : _removeKey,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Remove key'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppTheme.danger,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _busy ? null : _removeKey,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Remove key'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppTheme.danger,
+                        ),
                       ),
                     ),
                   ],

@@ -6,7 +6,9 @@ import 'package:phone_biography/ui/app_theme.dart';
 import 'package:phone_biography/ui/tone_selector.dart';
 
 void main() {
-  testWidgets('header shows the eyebrow, serif title and subtitle', (tester) async {
+  testWidgets('header shows the eyebrow, serif title and subtitle', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
@@ -53,15 +55,45 @@ void main() {
     expect(taps, 2);
   });
 
+  testWidgets('section label wraps at large text without overflowing', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(3)),
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const Scaffold(
+          body: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: 120,
+              child: SectionLabel(label: 'Story service'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Story service'), findsOneWidget);
+  });
+
   testWidgets('status line reports its state in the text', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
         home: const Scaffold(
-          body: Column(children: [
-            StatusLine(text: 'API key saved', active: true),
-            StatusLine(text: 'No API key saved', active: false),
-          ]),
+          body: Column(
+            children: [
+              StatusLine(text: 'API key saved', active: true),
+              StatusLine(text: 'No API key saved', active: false),
+            ],
+          ),
         ),
       ),
     );
@@ -75,10 +107,7 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark,
         home: Scaffold(
-          body: ToneSelector(
-            value: value,
-            onChanged: (next) => value = next,
-          ),
+          body: ToneSelector(value: value, onChanged: (next) => value = next),
         ),
       ),
     );
@@ -94,10 +123,7 @@ void main() {
       MaterialApp(
         theme: AppTheme.dark,
         home: Scaffold(
-          body: ToneSelector(
-            value: Tone.honest,
-            onChanged: (_) {},
-          ),
+          body: ToneSelector(value: Tone.honest, onChanged: (_) {}),
         ),
       ),
     );

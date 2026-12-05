@@ -3,8 +3,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 /// Abstraction over platform secure storage so the credential store can be
 /// tested without a platform channel.
 ///
-/// Implementations must store values only in platform secure storage —
-/// never in SharedPreferences, logs, or any other plain-text sink.
+/// Implementations must keep values encrypted in platform secure storage: key
+/// material is never stored in plaintext and never logged.
 abstract class SecureKeyValueStore {
   Future<String?> read({required String key});
 
@@ -36,17 +36,15 @@ class _FlutterSecureKeyValueStore implements SecureKeyValueStore {
 
 /// Stores the OpenRouter API key in platform secure storage.
 ///
-/// The key is never logged and never written to SharedPreferences. A blank
-/// key is rejected with an [ArgumentError]; loading a missing or blank value
-/// returns `null` so callers can treat "no key" as "no story".
+/// The key is never stored in plaintext and never logged. A blank key is
+/// rejected with an [ArgumentError]; loading a missing or blank value returns
+/// `null` so callers can treat "no key" as "no story".
 class ApiCredentialStore {
   ApiCredentialStore({SecureKeyValueStore? store})
     : _store =
           store ??
           _FlutterSecureKeyValueStore(
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(),
-            ),
+            const FlutterSecureStorage(aOptions: AndroidOptions()),
           );
 
   /// Stable storage key for the OpenRouter API key.

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import 'settings_store.dart';
+
 /// One-time, best-effort cleanup of artifacts left behind by installs that
 /// shipped the on-device model path.
 ///
@@ -99,5 +101,28 @@ class LegacyModelCleanup {
     } catch (_) {
       // Directory lookup failed; nothing to clean up here.
     }
+  }
+}
+
+/// Runs [LegacyModelCleanup] at most once, persisting a completion flag only
+/// after the best-effort pass returns without throwing.
+///
+/// The cleanup remains non-blocking and best-effort: a failure leaves the flag
+/// absent so a later boot retries, and callers may fire-and-forget this future.
+Future<void> runLegacyModelCleanupOnce({
+  required SettingsStore settings,
+  Future<void> Function()? cleanup,
+}) async {
+  if (await settings.loadLegacyCleanupComplete()) return;
+  try {
+    await (cleanup ?? LegacyModelCleanup().run)();
+  } catch (_) {
+    // Leave the flag absent so a later boot can retry.
+    return;
+  }
+  try {
+    await settings.saveLegacyCleanupComplete(true);
+  } catch (_) {
+    // A flag write failure only means the cleanup runs again next boot.
   }
 }

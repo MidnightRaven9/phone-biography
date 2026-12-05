@@ -119,12 +119,15 @@ class AppTheme {
       outline: outline,
     );
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       borderSide: const BorderSide(color: outline),
     );
     final focusedBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       borderSide: const BorderSide(color: accent, width: 2),
+    );
+    const buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(10)),
     );
 
     return base.copyWith(
@@ -143,6 +146,8 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 48)),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
           backgroundColor: WidgetStateProperty.resolveWith((states) {
             return states.contains(WidgetState.disabled) ? elevated : accent;
           }),
@@ -153,6 +158,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 48)),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             return states.contains(WidgetState.disabled) ? muted : ink;
           }),
@@ -165,6 +172,8 @@ class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 44)),
+          shape: const WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
           foregroundColor: WidgetStateProperty.resolveWith((states) {
             return states.contains(WidgetState.disabled) ? muted : accent;
           }),
@@ -188,13 +197,13 @@ class AppTheme {
         fillColor: elevated,
         labelStyle: const TextStyle(color: muted),
         hintStyle: const TextStyle(color: muted),
-        prefixIconColor: muted,
+        prefixIconColor: accent,
         suffixIconColor: muted,
         enabledBorder: border,
         focusedBorder: focusedBorder,
         border: border,
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           borderSide: const BorderSide(color: divider),
         ),
       ),

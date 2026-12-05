@@ -29,24 +29,27 @@ void main() {
 
   testWidgets('empty story state offers retry', (tester) async {
     var retries = 0;
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.dark,
-      home: StoryPage(
-        story: null,
-        onRetry: () async {
-          retries++;
-        },
-        onSave: () async {},
-        onShare: () async {},
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: null,
+          onRetry: () async {
+            retries++;
+          },
+          onSave: () async {},
+          onShare: () async {},
+        ),
       ),
-    ));
+    );
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
     expect(retries, 1);
   });
 
-  testWidgets('a story shows the card preview and save/share actions',
-      (tester) async {
+  testWidgets('a story shows the card preview and save/share actions', (
+    tester,
+  ) async {
     var saves = 0;
     var shares = 0;
     await tester.pumpWidget(
@@ -78,8 +81,9 @@ void main() {
     expect(shares, 1);
   });
 
-  testWidgets('the story page can change tone and rewrite in that voice',
-      (tester) async {
+  testWidgets('the story page can change tone and rewrite in that voice', (
+    tester,
+  ) async {
     var rewrites = 0;
     Tone? chosen;
     await tester.pumpWidget(
@@ -115,7 +119,9 @@ void main() {
     expect(rewrites, 1);
   });
 
-  testWidgets('story page keeps actions outside the scaled card', (tester) async {
+  testWidgets('story page keeps actions outside the scaled card', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
@@ -138,7 +144,10 @@ void main() {
       findsNothing,
     );
     expect(
-      find.ancestor(of: find.byType(StoryCard), matching: find.byType(FittedBox)),
+      find.ancestor(
+        of: find.byType(StoryCard),
+        matching: find.byType(FittedBox),
+      ),
       findsOneWidget,
     );
 
@@ -154,7 +163,9 @@ void main() {
     );
   });
 
-  testWidgets('story page fits a narrow phone without overflow', (tester) async {
+  testWidgets('story page fits a narrow phone without overflow', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -176,20 +187,24 @@ void main() {
     expect(find.text('Share'), findsOneWidget);
   });
 
-  testWidgets('onboarding requires an API key before continuing', (tester) async {
+  testWidgets('onboarding requires an API key before continuing', (
+    tester,
+  ) async {
     final store = await freshStore();
     final credentials = ApiCredentialStore(store: InMemorySecureStore());
     var finished = 0;
 
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.dark,
-      home: OnboardingPage(
-        settings: store,
-        factSource: MethodChannelFactSource(),
-        credentials: credentials,
-        onFinished: () => finished++,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: OnboardingPage(
+          settings: store,
+          factSource: MethodChannelFactSource(),
+          credentials: credentials,
+          onFinished: () => finished++,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('PHONE BIOGRAPHY'), findsOneWidget);
@@ -215,7 +230,8 @@ void main() {
       find.text('Continue'),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     await tester.tap(find.text('Continue'));
@@ -228,7 +244,8 @@ void main() {
       find.text('Continue'),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     await tester.tap(find.text('Continue'));
@@ -239,8 +256,86 @@ void main() {
     expect(await store.loadOnboardingComplete(), isTrue);
   });
 
-  testWidgets('onboarding tone selector persists the chosen voice',
-      (tester) async {
+  testWidgets(
+    'onboarding keeps the owner on the page when the key save fails',
+    (tester) async {
+      final store = await freshStore();
+      final secure = ThrowingSecureStore()..failWrites = true;
+      var finished = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: OnboardingPage(
+            settings: store,
+            factSource: MethodChannelFactSource(),
+            credentials: ApiCredentialStore(store: secure),
+            onFinished: () => finished++,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'sk-onboarding');
+      await tester.pump();
+      await tester.scrollUntilVisible(
+        find.text('Continue'),
+        200,
+        scrollable: find.byWidgetPredicate(
+          (Widget widget) =>
+              widget is Scrollable &&
+              widget.axisDirection == AxisDirection.down,
+        ),
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(finished, 0);
+      expect(await store.loadOnboardingComplete(), isFalse);
+      expect(find.text('Welcome'), findsOneWidget);
+      expect(find.text("Couldn't save the key. Try again."), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Continue'))
+            .onPressed,
+        isNotNull,
+      );
+    },
+  );
+
+  testWidgets('onboarding survives large text without a layout overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(3)),
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: OnboardingPage(
+          settings: await freshStore(),
+          factSource: MethodChannelFactSource(),
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          onFinished: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Usage access'), findsOneWidget);
+    expect(find.text('Story service'), findsOneWidget);
+  });
+
+  testWidgets('onboarding tone selector persists the chosen voice', (
+    tester,
+  ) async {
     final store = await freshStore();
     await tester.pumpWidget(
       MaterialApp(
@@ -268,14 +363,16 @@ void main() {
     expect(await store.loadTone(), Tone.quiet);
   });
 
-  testWidgets('onboarding offers to open Android usage settings', (tester) async {
+  testWidgets('onboarding offers to open Android usage settings', (
+    tester,
+  ) async {
     final channel = MethodChannel(factsChannelName);
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-      calls.add(call);
-      return null;
-    });
+          calls.add(call);
+          return null;
+        });
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
@@ -305,6 +402,138 @@ void main() {
     await tester.tap(find.text('Open usage settings'));
     await tester.pumpAndSettle();
     expect(calls.map((call) => call.method), contains('openUsageSettings'));
+  });
+
+  testWidgets('settings keeps the typed key when the save fails', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final secure = ThrowingSecureStore()..failWrites = true;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          credentials: ApiCredentialStore(store: secure),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.enterText(find.byType(TextField), 'sk-new');
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.text('Save key'),
+      200,
+      scrollable: find.byWidgetPredicate(
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.tap(find.text('Save key'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('No API key saved'), findsOneWidget);
+    expect(find.text("Couldn't save the key. Try again."), findsOneWidget);
+    expect(secure.values, isEmpty);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'sk-new',
+    );
+  });
+
+  testWidgets('settings treats an unreadable key as no saved key', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final secure = ThrowingSecureStore()..failReadFromCall = 1;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          credentials: ApiCredentialStore(store: secure),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Story service'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('No API key saved'), findsOneWidget);
+  });
+
+  testWidgets('settings refreshes the archive when the app resumes', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final archive = StoryArchive(prefs);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: archive,
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Past stories'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('No saved stories yet.'), findsOneWidget);
+
+    await archive.save(
+      Story(
+        dayKey: '2026-12-02',
+        tone: Tone.honest,
+        title: 'Written while away',
+        body: 'one two three',
+        createdAt: DateTime(2026, 12, 2, 22),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('Written while away'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Written while away'), findsOneWidget);
   });
 
   testWidgets('settings replaces and removes the API key', (tester) async {
@@ -338,7 +567,8 @@ void main() {
       find.text('Story service'),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     expect(find.text('Story service'), findsOneWidget);
@@ -348,7 +578,8 @@ void main() {
       find.byType(TextField),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     await tester.enterText(find.byType(TextField), 'sk-new');
@@ -357,7 +588,8 @@ void main() {
       find.text('Save key'),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     await tester.tap(find.text('Save key'));
@@ -368,7 +600,8 @@ void main() {
       find.text('Remove key'),
       200,
       scrollable: find.byWidgetPredicate(
-        (Widget widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+        (Widget widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
     await tester.tap(find.text('Remove key'));
@@ -377,7 +610,9 @@ void main() {
     expect(removed, 1);
   });
 
-  testWidgets('settings shows sections and a readable archive row', (tester) async {
+  testWidgets('settings shows sections and a readable archive row', (
+    tester,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     await StoryArchive(prefs).save(
       Story(
@@ -425,12 +660,16 @@ void main() {
     );
     expect(find.text('Past stories'), findsOneWidget);
     expect(find.textContaining('A very long title'), findsOneWidget);
-    expect(find.textContaining('1 December 2026 · funny · 3 words'), findsOneWidget);
+    expect(
+      find.textContaining('1 December 2026 · funny · 3 words'),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('settings scrolls the key field and actions above the keyboard',
-      (tester) async {
+  testWidgets('settings scrolls the key field and actions above the keyboard', (
+    tester,
+  ) async {
     final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(
       MaterialApp(

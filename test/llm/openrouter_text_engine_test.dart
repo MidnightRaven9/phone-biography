@@ -131,6 +131,45 @@ void main() {
     }
   });
 
+  test(
+    'engine rejects empty choices, a null message and non-text content',
+    () async {
+      final credentials = ApiCredentialStore(
+        store: InMemorySecureStore()
+          ..values[ApiCredentialStore.apiKeyKey] = 'sk-test',
+      );
+
+      Future<void> expectFormatException(String body) async {
+        final engine = OpenRouterTextEngine(
+          client: MockClient((_) async => http.Response(body, 200)),
+          credentials: credentials,
+        );
+        await expectLater(
+          engine.generate('prompt', timeout: const Duration(seconds: 90)),
+          throwsA(isA<FormatException>()),
+        );
+      }
+
+      await expectFormatException(jsonEncode(<String, dynamic>{'choices': []}));
+      await expectFormatException(
+        jsonEncode(<String, dynamic>{
+          'choices': <dynamic>[
+            <String, dynamic>{'message': null},
+          ],
+        }),
+      );
+      await expectFormatException(
+        jsonEncode(<String, dynamic>{
+          'choices': <dynamic>[
+            <String, dynamic>{
+              'message': <String, dynamic>{'content': 42},
+            },
+          ],
+        }),
+      );
+    },
+  );
+
   test('engine decodes UTF-8 story text from raw bytes', () async {
     const content = '“quoted” — dash';
     final engine = OpenRouterTextEngine(

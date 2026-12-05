@@ -19,13 +19,10 @@ class MissingApiKeyException implements Exception {
 
 /// Thrown when OpenRouter answers with a non-2xx status.
 class OpenRouterRequestException implements Exception {
-  const OpenRouterRequestException(this.statusCode, this.body);
+  const OpenRouterRequestException(this.statusCode);
 
   /// HTTP status returned by OpenRouter.
   final int statusCode;
-
-  /// Response body returned by OpenRouter.
-  final String body;
 
   @override
   String toString() =>
@@ -70,10 +67,12 @@ class OpenRouterTextEngine implements TextEngine {
             ],
           }),
         )
+        // The timeout covers only the POST, not the secure-storage key read
+        // above: the network round trip is the unbounded part.
         .timeout(timeout);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw OpenRouterRequestException(response.statusCode, response.body);
+      throw OpenRouterRequestException(response.statusCode);
     }
 
     final decoded = jsonDecode(utf8.decode(response.bodyBytes));

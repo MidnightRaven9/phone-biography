@@ -201,7 +201,7 @@ class FactCollector(
     }
 
     /**
-     * Live device signals for the nightly gate and the Wi-Fi-only download.
+     * Live device signals for the nightly gate.
      *
      * Charging comes from the same sticky battery broadcast used for facts,
      * idle from PowerManager, and Wi-Fi from the active network's transport.

@@ -2,8 +2,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phone_biography/data/legacy_model_cleanup.dart';
+import 'package:phone_biography/data/settings_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   test('cleanup deletes legacy artifacts, caches and the plugin cache', () async {
     final documents = await Directory.systemTemp.createTemp('pb-cleanup-docs-');
     final support = await Directory.systemTemp.createTemp(
@@ -94,5 +97,47 @@ void main() {
       cacheDirectory: () async => throw StateError('path unavailable'),
     );
     await failing.run();
+  });
+
+  test('cleanup runs once and persists its completion flag', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final settings = SettingsStore(await SharedPreferences.getInstance());
+    var runs = 0;
+
+    await runLegacyModelCleanupOnce(
+      settings: settings,
+      cleanup: () async => runs++,
+    );
+    expect(runs, 1);
+    expect(await settings.loadLegacyCleanupComplete(), isTrue);
+
+    await runLegacyModelCleanupOnce(
+      settings: settings,
+      cleanup: () async => runs++,
+    );
+    expect(runs, 1);
+  });
+
+  test('a failed cleanup is retried on the next boot', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final settings = SettingsStore(await SharedPreferences.getInstance());
+    var runs = 0;
+
+    await runLegacyModelCleanupOnce(
+      settings: settings,
+      cleanup: () async {
+        runs++;
+        throw StateError('path unavailable');
+      },
+    );
+    expect(runs, 1);
+    expect(await settings.loadLegacyCleanupComplete(), isFalse);
+
+    await runLegacyModelCleanupOnce(
+      settings: settings,
+      cleanup: () async => runs++,
+    );
+    expect(runs, 2);
+    expect(await settings.loadLegacyCleanupComplete(), isTrue);
   });
 }

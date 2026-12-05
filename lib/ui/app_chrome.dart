@@ -78,7 +78,7 @@ class SectionLabel extends StatelessWidget {
         ),
       ),
       const SizedBox(width: 8),
-      Text(label, style: AppType.section),
+      Flexible(child: Text(label, style: AppType.section)),
     ],
   );
 }

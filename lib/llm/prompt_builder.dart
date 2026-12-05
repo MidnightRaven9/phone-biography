@@ -3,7 +3,7 @@ import 'package:phone_biography/domain/day_facts.dart';
 import 'package:phone_biography/domain/fact_sanitizer.dart';
 import 'package:phone_biography/domain/tone.dart';
 
-/// Builds the one prompt handed to the on-device text engine.
+/// Builds the one prompt handed to the online OpenRouter story service.
 ///
 /// The narrator is always the phone speaking in the first person. Only the
 /// [facts] supplied here may be used: they are already sanitized, so no clock

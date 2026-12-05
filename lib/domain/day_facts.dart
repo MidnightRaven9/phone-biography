@@ -57,7 +57,11 @@ class DayFacts {
     return count;
   }
 
-  /// A quiet day with fewer than three narrative facts gets no story.
+  /// Whether the day recorded at least three narrative facts.
+  ///
+  /// Quiet days are no longer skipped: the story generator deliberately writes
+  /// a quiet-day story when fewer facts exist. This getter therefore describes
+  /// fact density only and is test-only; it never gates generation.
   bool get hasEnoughFacts => factCount >= 3;
 
   Map<String, dynamic> toJson() {

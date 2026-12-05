@@ -63,7 +63,14 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
-    final key = await widget.credentials.loadKey();
+    String? key;
+    try {
+      key = await widget.credentials.loadKey();
+    } catch (_) {
+      // A secure-storage read failure is treated as "no saved key"; the owner
+      // can still type one, and the page must never crash on load.
+      key = null;
+    }
     if (!mounted) return;
     setState(() {
       _tone = tone;
@@ -88,6 +95,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
 
   /// Persists the trimmed key when present, then marks onboarding complete
   /// before handing control back to the shell.
+  ///
+  /// A storage failure keeps the owner on this page with the Continue button
+  /// re-enabled and a visible message; completion is never marked on failure.
   Future<void> _finish() async {
     setState(() => _busy = true);
     try {
@@ -96,9 +106,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
         await widget.credentials.saveKey(key);
       }
       await widget.settings.saveOnboardingComplete(true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save the key. Try again.")),
+      );
+      return;
     }
+    if (!mounted) return;
+    setState(() => _busy = false);
     widget.onFinished();
   }
 
@@ -116,10 +133,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const AppPageHeader(
-                eyebrow: 'PHONE BIOGRAPHY',
-                title: 'Welcome',
-              ),
+              const AppPageHeader(eyebrow: 'PHONE BIOGRAPHY', title: 'Welcome'),
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
                 child: Column(
@@ -195,7 +209,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton.icon(
-                            onPressed: (_canContinue && !_busy) ? _finish : null,
+                            onPressed: (_canContinue && !_busy)
+                                ? _finish
+                                : null,
                             icon: const Icon(Icons.arrow_forward_rounded),
                             label: const Text('Continue'),
                           ),
@@ -229,7 +245,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               style: AppType.eyebrow.copyWith(color: AppTheme.accent),
             ),
             const SizedBox(width: 10),
-            Text(label, style: textTheme.titleMedium),
+            Flexible(child: Text(label, style: textTheme.titleMedium)),
           ],
         ),
         const SizedBox(height: 16),

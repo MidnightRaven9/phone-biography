@@ -103,6 +103,42 @@ void main() {
     expect(theme.dialogTheme.contentTextStyle?.color, AppTheme.ink);
   });
 
+  test('buttons and text fields match the literary geometry', () {
+    final theme = AppTheme.dark;
+    const radius = BorderRadius.all(Radius.circular(10));
+
+    void expectButton(ButtonStyle style, double minimumHeight) {
+      expect(
+        style.minimumSize!.resolve(<WidgetState>{}),
+        Size(0, minimumHeight),
+      );
+      final shape = style.shape!.resolve(<WidgetState>{});
+      expect(shape, isA<RoundedRectangleBorder>());
+      expect((shape! as RoundedRectangleBorder).borderRadius, radius);
+    }
+
+    expectButton(theme.filledButtonTheme.style!, 48);
+    expectButton(theme.outlinedButtonTheme.style!, 48);
+    expectButton(theme.textButtonTheme.style!, 44);
+
+    final enabledBorder =
+        theme.inputDecorationTheme.enabledBorder! as OutlineInputBorder;
+    final focusedBorder =
+        theme.inputDecorationTheme.focusedBorder! as OutlineInputBorder;
+    final border = theme.inputDecorationTheme.border! as OutlineInputBorder;
+    final disabledBorder =
+        theme.inputDecorationTheme.disabledBorder! as OutlineInputBorder;
+    for (final inputBorder in <OutlineInputBorder>[
+      enabledBorder,
+      focusedBorder,
+      border,
+      disabledBorder,
+    ]) {
+      expect(inputBorder.borderRadius, radius);
+    }
+    expect(theme.inputDecorationTheme.prefixIconColor, AppTheme.accent);
+  });
+
   test('system bars match the page with light icons', () {
     final style = AppTheme.systemUiOverlayStyle;
     expect(style.statusBarColor, AppTheme.page);
@@ -160,7 +196,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final frames = tester.widgetList<DecoratedBox>(
-      find.ancestor(of: find.byType(StoryCard), matching: find.byType(DecoratedBox)),
+      find.ancestor(
+        of: find.byType(StoryCard),
+        matching: find.byType(DecoratedBox),
+      ),
     );
     // A background border sits under the card, which paints over it, so the
     // frame disappears against the grey page. Paint it in the foreground.
