@@ -4,6 +4,16 @@ plugins {
     id 'dev.flutter.flutter-gradle-plugin'
 }
 
+// Release signing lives outside the repository. CI writes android/key.properties
+// and android/app/release.keystore just before building; local maintainer
+// builds do the same temporarily. Without that file the release build falls
+// back to the debug key so `flutter run --release` still works.
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
+}
+
 android {
     namespace "com.phonebiography.phone_biography"
     compileSdk flutter.compileSdkVersion
@@ -26,10 +36,24 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            if (keystorePropertiesFile.exists()) {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig signingConfigs.debug
+            // CI and maintainer releases use the dedicated key; the debug
+            // fallback is local-only and never used for a published APK.
+            signingConfig keystorePropertiesFile.exists()
+                ? signingConfigs.release
+                : signingConfigs.debug
         }
     }
 }
