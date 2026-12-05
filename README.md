@@ -66,8 +66,8 @@ They are not mockups.
   story, and app mark.
 - **A heads-up when it's ready.** One notification channel, one permission ask,
   no foreground service.
-- **A local archive.** Past stories stay on the device and can be reread at any
-  time.
+- **A local archive.** Past stories stay on the device; open any entry in
+  Settings to reread it, or save and share its card again.
 - **A dark editorial look.** Bundled Newsreader and Inter faces, a navy card,
   and a brass accent, with a matching adaptive icon and splash screen.
 - **Clean upgrades.** Installs that predate the online-only switch quietly

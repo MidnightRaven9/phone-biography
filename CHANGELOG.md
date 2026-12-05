@@ -6,6 +6,11 @@ project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Past stories can be reopened from Settings, with the same Save and Share
+  actions as tonight's entry.
+
 ## [1.0.0] - 2026-12-05
 
 The first public release: a nightly, first-person story of the phone's day,
