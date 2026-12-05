@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest a change that fits the Android-only, privacy-first app.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Phone Biography is Android-only, online-only for story writing, and
+        deliberately narrow: rough counts and buckets leave the device, never
+        app content or precise context. Please keep proposals within that scope.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Describe the situation, not just the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: What should the app do?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This stays Android-only.
+          required: true
+        - label: This does not require sending app content, exact times, places, or routines off-device.
+          required: true
+        - label: I did not include an API key or personal story content in this request.
+          required: true

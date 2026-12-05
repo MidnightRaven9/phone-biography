@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OpenRouter API keys
+    url: https://openrouter.ai/keys
+    about: Create, inspect, or revoke the key the app uses for story generation.
+  - name: Privacy and data flow
+    url: https://github.com/MidnightRaven9/phone-biography/blob/master/PRIVACY.md
+    about: What stays on the phone and exactly what is sent to OpenRouter.
+  - name: Report a security issue
+    url: https://github.com/MidnightRaven9/phone-biography/security/advisories/new
+    about: Report vulnerabilities privately. Never post an API key in a public issue.
