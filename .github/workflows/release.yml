@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to build and publish, for example v1.0.0
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,6 +27,20 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+
+      - name: Resolve release tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-${GITHUB_REF_NAME}}"
+          case "$tag" in
+            v*) ;;
+            *) echo "::error::Release tag must start with v: $tag"; exit 1 ;;
+          esac
+          echo "RELEASE_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Resolved release tag: $tag"
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -64,7 +84,7 @@ jobs:
 
       - name: Check release notes
         run: |
-          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          notes="docs/releases/${RELEASE_TAG}.md"
           if [ ! -f "$notes" ]; then
             echo "::error::Missing release notes: $notes"
             exit 1
@@ -108,7 +128,9 @@ jobs:
             echo "::error::APK is signed with the debug certificate."
             exit 1
           fi
-          signer=$(echo "$certs" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          signer=$(echo "$certs" \
+            | sed -n 's/.*certificate SHA-256 digest: //p' \
+            | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
           debug=0bbc237067cbd6ffb0dd54ff2cee9acb66efa98db4dee91cbc93c0608ba8dba8
           if [ -z "$signer" ]; then
             echo "::error::Could not read the signer certificate."
@@ -124,10 +146,10 @@ jobs:
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk
           mkdir -p dist
-          cp "$apk" "dist/PhoneBiography-${GITHUB_REF_NAME}.apk"
+          cp "$apk" "dist/PhoneBiography-${RELEASE_TAG}.apk"
           cd dist
-          sha256sum "PhoneBiography-${GITHUB_REF_NAME}.apk" \
-            > "PhoneBiography-${GITHUB_REF_NAME}.apk.sha256"
+          sha256sum "PhoneBiography-${RELEASE_TAG}.apk" \
+            > "PhoneBiography-${RELEASE_TAG}.apk.sha256"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
@@ -139,7 +161,9 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          body_path: docs/releases/${{ github.ref_name }}.md
+          tag_name: ${{ inputs.tag || github.ref_name }}
+          name: Phone Biography ${{ inputs.tag || github.ref_name }}
+          body_path: docs/releases/${{ inputs.tag || github.ref_name }}.md
           files: dist/*
           fail_on_unmatched_files: true
           draft: false
