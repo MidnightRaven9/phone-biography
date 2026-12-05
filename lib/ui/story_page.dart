@@ -58,12 +58,22 @@ class StoryPage extends StatefulWidget {
 
 class _StoryPageState extends State<StoryPage> {
   bool _busy = false;
+  String? _error;
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _run(
+    Future<void> Function() action, {
+    String? failureMessage,
+  }) async {
     if (_busy) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await action();
+    } catch (_) {
+      if (failureMessage == null) rethrow;
+      if (mounted) setState(() => _error = failureMessage);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -234,11 +244,28 @@ class _StoryPageState extends State<StoryPage> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  _error!,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: AppTheme.danger),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             Row(
               children: <Widget>[
                 Expanded(
                   child: FilledButton.icon(
-                    onPressed: _busy ? null : () => _run(widget.onSave),
+                    onPressed: _busy
+                        ? null
+                        : () => _run(
+                            widget.onSave,
+                            failureMessage:
+                                'Could not save the card. Try again.',
+                          ),
                     icon: const Icon(Icons.download_rounded),
                     label: const Text('Save'),
                   ),
@@ -246,7 +273,13 @@ class _StoryPageState extends State<StoryPage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _run(widget.onShare),
+                    onPressed: _busy
+                        ? null
+                        : () => _run(
+                            widget.onShare,
+                            failureMessage:
+                                'Could not share the card. Try again.',
+                          ),
                     icon: const Icon(Icons.ios_share_rounded),
                     label: const Text('Share'),
                   ),

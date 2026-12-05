@@ -319,6 +319,9 @@ class _SettingsPageState extends State<SettingsPage>
   }
 
   Future<void> _openStory(Story story) async {
+    // Key removal and other Settings writes own the route stack while they
+    // run; opening a reader then would race the shell's unwind to key setup.
+    if (_busy) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (routeContext) => StoryPage(

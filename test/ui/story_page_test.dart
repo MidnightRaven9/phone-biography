@@ -132,6 +132,48 @@ void main() {
     expect(shares, 1);
   });
 
+  testWidgets('a failed save or share keeps the action available', (
+    tester,
+  ) async {
+    final story = sampleStory();
+    var saves = 0;
+    var shares = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: story,
+          fromArchive: true,
+          onSave: () async {
+            saves++;
+            throw StateError('gallery unavailable');
+          },
+          onShare: () async {
+            shares++;
+            throw StateError('share sheet unavailable');
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not save the card. Try again.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(find.text('Could not share the card. Try again.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saves, 2);
+    expect(shares, 1);
+  });
+
   testWidgets('the story page can change tone and rewrite in that voice', (
     tester,
   ) async {

@@ -106,6 +106,18 @@ void main() {
     expect((await archive.forDay('2026-11-23'))!.body, 'good');
   });
 
+  test('a wrong-type stored value reads as empty and can be overwritten', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{'stories': 42});
+    final archive = StoryArchive(await SharedPreferences.getInstance());
+
+    expect(await archive.all(), isEmpty);
+    expect(await archive.forDay('2026-11-23'), isNull);
+
+    await archive.save(story('2026-11-23', 'fresh'));
+
+    expect((await archive.forDay('2026-11-23'))!.body, 'fresh');
+  });
+
   test('a corrupt stored blob reads as empty and can be overwritten', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'stories': '{not json',

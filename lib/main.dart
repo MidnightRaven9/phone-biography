@@ -457,7 +457,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     }
     final entryContext = _settingsEntryContext;
     if (entryContext != null && mounted) {
-      Navigator.of(entryContext).pop();
+      // Key setup is the home route. Unwind every pushed screen, not just the
+      // topmost one, so a reader opened from Settings can never be left over
+      // onboarding without a key.
+      Navigator.of(entryContext).popUntil((route) => route.isFirst);
     }
   }
 

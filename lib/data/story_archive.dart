@@ -46,8 +46,11 @@ class StoryArchive {
   }
 
   Map<String, String> _readAll() {
-    final stored = prefs.getString(storageKey);
-    if (stored == null || stored.isEmpty) return <String, String>{};
+    // Read untyped first: a preference written by another version or by hand
+    // could be an int or bool, and `getString` would throw before the guards
+    // below could treat it as an empty archive.
+    final stored = prefs.get(storageKey);
+    if (stored is! String || stored.isEmpty) return <String, String>{};
     final Object? decoded;
     try {
       decoded = jsonDecode(stored);
