@@ -35,9 +35,21 @@ class MethodChannelFactSource implements FactSource {
     return _channel.invokeMethod<void>('openUsageSettings');
   }
 
-  /// Opens the Android battery-optimization prompt for the nightly job.
-  Future<void> openBatteryOptimizationSettings() {
-    return _channel.invokeMethod<void>('openBatteryOptimizationSettings');
+  /// Opens this app's system battery settings, where the owner chooses
+  /// between Optimized and Unrestricted for the nightly job.
+  ///
+  /// Throws a [PlatformException] when no settings screen answered, so the
+  /// caller can tell the owner instead of failing silently.
+  Future<void> openBatteryOptimizationSettings() async {
+    final opened = await _channel.invokeMethod<bool>(
+      'openBatteryOptimizationSettings',
+    );
+    if (opened != true) {
+      throw PlatformException(
+        code: 'BATTERY_SETTINGS_UNAVAILABLE',
+        message: 'No battery settings screen answered',
+      );
+    }
   }
 
   /// Samples charging, idle and Wi-Fi state from the native channel.

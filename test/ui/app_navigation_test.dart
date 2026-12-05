@@ -323,13 +323,57 @@ void main() {
     expect(
       find.text(
         'Doze can delay the nightly story on an unplugged phone. '
-        "This opens Android's battery prompt; declining is safe.",
+        "This opens this app's battery settings; choose Unrestricted for "
+        'the most reliable timing.',
       ),
       findsOneWidget,
     );
     await tester.tap(find.text('Battery reliability'));
     await tester.pumpAndSettle();
     expect(opened, 1);
+  });
+
+  testWidgets('settings explains when battery settings cannot be opened', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    var attempts = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: StoryArchive(prefs),
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {
+            attempts++;
+            throw PlatformException(
+              code: 'BATTERY_SETTINGS_UNAVAILABLE',
+              message: 'no battery settings screen',
+            );
+          },
+          onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Battery reliability'));
+    await tester.pumpAndSettle();
+
+    expect(attempts, 1);
+    expect(
+      find.text(
+        "Couldn't open battery settings. Try Settings > Apps > "
+        'Phone Biography > Battery.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
   });
 }
 

@@ -426,10 +426,30 @@ void main() {
         contains('METHOD_OPEN_BATTERY_SETTINGS = "openBatteryOptimizationSettings"'),
       );
       expect(
+        factsSource,
+        contains('Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS'),
+      );
+      expect(
+        factsSource,
+        contains('Settings.ACTION_APPLICATION_DETAILS_SETTINGS'),
+      );
+      // The one-shot exemption dialog (ACTION_REQUEST_IGNORE_BATTERY_
+      // OPTIMIZATIONS) needs the package as intent data, is a no-op once the
+      // app is exempt, and cannot turn the exemption back off. The button
+      // opens Settings instead, so the dialog action must not come back.
+      expect(
+        factsSource,
+        isNot(contains('Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS')),
+      );
+      // The settings screen needs no permission; the exemption-dialog
+      // permission must stay undeclared now that nothing requests it.
+      expect(
         manifest,
-        matches(
-          RegExp(
-            r'<uses-permission\s+android:name="android\.permission\.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"\s*/>',
+        isNot(
+          matches(
+            RegExp(
+              r'<uses-permission\s+android:name="android\.permission\.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"\s*/>',
+            ),
           ),
         ),
       );

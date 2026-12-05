@@ -35,6 +35,8 @@ void main() {
               return true;
             case 'openUsageSettings':
               return null;
+            case 'openBatteryOptimizationSettings':
+              return true;
             default:
               return null;
           }
@@ -78,13 +80,33 @@ void main() {
     ]);
   });
 
-  test('opens the Android battery prompt through the facts channel', () async {
+  test('opens the Android battery settings through the facts channel', () async {
     final source = MethodChannelFactSource();
 
     await source.openBatteryOptimizationSettings();
 
     expect(calls.single.method, 'openBatteryOptimizationSettings');
     expect(calls.single.arguments, isNull);
+  });
+
+  test('a native refusal to open battery settings throws', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return false;
+        });
+    final source = MethodChannelFactSource();
+
+    await expectLater(
+      source.openBatteryOptimizationSettings(),
+      throwsA(
+        isA<PlatformException>().having(
+          (error) => error.code,
+          'code',
+          'BATTERY_SETTINGS_UNAVAILABLE',
+        ),
+      ),
+    );
   });
 
   test('deviceState casts the native map into Dart booleans', () async {

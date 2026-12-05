@@ -13,9 +13,8 @@
     <!-- One-shot notification when a finished story is waiting in the archive.
          No foreground service and no all-day notification are used. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-    <!-- Settings can open the system prompt to exempt the nightly job from Doze.
-         Declining is safe; no automatic exemption is requested. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Settings opens this app's system battery settings (Optimized vs
+         Unrestricted) natively; no exemption is ever requested in code. -->
     <!-- Stories and settings live in SharedPreferences on the device, and the
          API key lives in Keystore-backed secure storage. Disable Auto Backup so
          this local data cannot be copied off the device. The only personal data

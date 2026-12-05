@@ -15,6 +15,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +31,7 @@ import java.util.Calendar
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Collects one local calendar day of coarse facts for the Dart facts channel.
@@ -81,8 +83,7 @@ class FactCollector(
                         result.success(null)
                     }
                     METHOD_OPEN_BATTERY_SETTINGS -> {
-                        openBatteryOptimizationSettings()
-                        result.success(null)
+                        result.success(openBatteryOptimizationSettings())
                     }
                     METHOD_DEVICE_STATE -> result.success(deviceState())
                     else -> result.notImplemented()
@@ -250,27 +251,59 @@ class FactCollector(
         }
     }
 
-    /** Opens the system prompt that can exempt the nightly job from Doze. */
-    fun openBatteryOptimizationSettings() {
+    /**
+     * Opens this app's battery settings so the owner can switch between
+     * Optimized and Unrestricted.
+     *
+     * The first intent is the battery-optimization settings screen for this
+     * package; devices without it fall back to App info, whose Battery row
+     * leads to the same choice. Returns true when an intent was handed to
+     * the system. The launch must happen on the UI thread, so the worker
+     * calling this waits briefly for the outcome. The one-shot exemption
+     * dialog is deliberately not used: it does nothing once the app is
+     * exempt and cannot undo an exemption.
+     */
+    fun openBatteryOptimizationSettings(): Boolean {
         val activity = activityProvider()
+        val latch = CountDownLatch(1)
+        val launched = AtomicBoolean(false)
         val launch = Runnable {
-            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-            try {
-                if (activity != null) {
-                    activity.startActivity(intent)
-                } else {
-                    context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-            } catch (_: ActivityNotFoundException) {
-                // Some devices have no such prompt; declining is always safe.
-            }
+            launched.set(tryStartBatterySettings(activity))
+            latch.countDown()
         }
         if (activity != null) {
             activity.runOnUiThread(launch)
         } else {
             Handler(Looper.getMainLooper()).post(launch)
         }
+        latch.await(2, TimeUnit.SECONDS)
+        return launched.get()
+    }
+
+    private fun tryStartBatterySettings(activity: Activity?): Boolean {
+        val intents = listOf(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.parse("package:${context.packageName}")),
+        )
+        for (intent in intents) {
+            try {
+                if (activity != null) {
+                    activity.startActivity(intent)
+                } else {
+                    context.startActivity(
+                        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                return true
+            } catch (_: ActivityNotFoundException) {
+                // No handler for this screen; try the next one.
+            } catch (_: SecurityException) {
+                // The device refused this screen; try the next one.
+            }
+        }
+        return false
     }
 
     private data class RawEvent(

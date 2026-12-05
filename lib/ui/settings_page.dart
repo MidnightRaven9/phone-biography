@@ -138,6 +138,16 @@ class _SettingsPageState extends State<SettingsPage>
     setState(() => _busy = true);
     try {
       await widget.openBatteryOptimizationSettings();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Couldn't open battery settings. Try Settings > Apps > "
+            'Phone Biography > Battery.',
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -239,8 +249,8 @@ class _SettingsPageState extends State<SettingsPage>
                       children: <Widget>[
                         Text(
                           'Doze can delay the nightly story on an unplugged '
-                          "phone. This opens Android's battery prompt; "
-                          'declining is safe.',
+                          "phone. This opens this app's battery settings; "
+                          'choose Unrestricted for the most reliable timing.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(height: AppTheme.space4),
