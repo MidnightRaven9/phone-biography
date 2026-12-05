@@ -147,6 +147,9 @@ Future<(SettingsStore, StoryArchive, ApiCredentialStore)> _stores({
   bool withStories = false,
   bool withKey = false,
 }) async {
+  // This file is run by `flutter test`, so the test-only hook is valid even
+  // though it lives outside test/.
+  // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues(<String, Object>{});
   final prefs = await SharedPreferences.getInstance();
   final settings = SettingsStore(prefs);

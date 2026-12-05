@@ -1,7 +1,7 @@
 # Open-source repository and v1.0.0 release — design
 
 Date: 2026-12-05
-Status: awaiting owner approval
+Status: approved by the owner on 2026-12-05; implementation in progress
 Owner choices: MIT license; release APK signed with a dedicated keystore
 built in GitHub Actions.
 
