@@ -215,6 +215,8 @@ void main() {
           openUsageSettings: () async => opened++,
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -245,6 +247,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async => opened++,
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );

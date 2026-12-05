@@ -389,21 +389,29 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     await _generateTonight(force: true, manual: true);
   }
 
-  Future<void> _saveStory() async {
-    final story = _story;
+  Future<void> _saveStoryFor(Story story) async {
     final sharer = _sharer;
-    if (story == null || sharer == null) return;
+    if (sharer == null) return;
     // Render and share on the main isolate; never from the WorkManager job.
     final bytes = await renderStoryCard(story);
     await sharer.saveToGallery(bytes);
   }
 
-  Future<void> _shareStory() async {
-    final story = _story;
+  Future<void> _shareStoryFor(Story story) async {
     final sharer = _sharer;
-    if (story == null || sharer == null) return;
+    if (sharer == null) return;
     final bytes = await renderStoryCard(story);
     await sharer.share(bytes);
+  }
+
+  Future<void> _saveStory() async {
+    final story = _story;
+    if (story != null) await _saveStoryFor(story);
+  }
+
+  Future<void> _shareStory() async {
+    final story = _story;
+    if (story != null) await _shareStoryFor(story);
   }
 
   Future<void> _openSettings(BuildContext context) async {
@@ -429,6 +437,8 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
           openBatteryOptimizationSettings:
               factSource.openBatteryOptimizationSettings,
           onApiKeyRemoved: _onApiKeyRemoved,
+          onSaveStory: _saveStoryFor,
+          onShareStory: _shareStoryFor,
         ),
       ),
     );

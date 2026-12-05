@@ -472,6 +472,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -524,6 +526,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -555,6 +559,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -587,6 +593,84 @@ void main() {
     expect(find.text('Written while away'), findsOneWidget);
   });
 
+  testWidgets('settings opens a past story and its actions use that story', (
+    tester,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+    final archive = StoryArchive(prefs);
+    await archive.save(
+      Story(
+        dayKey: '2026-12-01',
+        tone: Tone.funny,
+        title: 'The older entry',
+        body: 'The body that belongs to the older entry.',
+        createdAt: DateTime(2026, 12, 1, 22),
+      ),
+    );
+    Story? saved;
+    Story? shared;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: SettingsPage(
+          settings: SettingsStore(prefs),
+          archive: archive,
+          credentials: ApiCredentialStore(store: InMemorySecureStore()),
+          hasUsageAccess: () async => true,
+          openUsageSettings: () async {},
+          openBatteryOptimizationSettings: () async {},
+          onApiKeyRemoved: () async {},
+          onSaveStory: (value) async {
+            saved = value;
+          },
+          onShareStory: (value) async {
+            shared = value;
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text('The older entry'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final row = find
+        .ancestor(
+          of: find.text('The older entry'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+
+    await tester.tap(find.text('The older entry'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 December 2026'), findsOneWidget);
+    expect(find.text('Tonight'), findsNothing);
+    expect(find.text('Rewrite in this voice'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(StoryCard),
+        matching: find.text('The body that belongs to the older entry.'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+    expect(saved?.dayKey, '2026-12-01');
+    expect(shared?.dayKey, '2026-12-01');
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Past stories'), findsOneWidget);
+  });
+
   testWidgets('settings replaces and removes the API key', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     final store = SettingsStore(prefs);
@@ -609,6 +693,8 @@ void main() {
           onApiKeyRemoved: () async {
             removed++;
           },
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -686,6 +772,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );
@@ -715,6 +803,13 @@ void main() {
       find.textContaining('1 December 2026 · funny · 3 words'),
       findsOneWidget,
     );
+    final row = find
+        .ancestor(
+          of: find.textContaining('A very long title'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
     expect(tester.takeException(), isNull);
   });
 
@@ -733,6 +828,8 @@ void main() {
           openUsageSettings: () async {},
           openBatteryOptimizationSettings: () async {},
           onApiKeyRemoved: () async {},
+          onSaveStory: (_) async {},
+          onShareStory: (_) async {},
         ),
       ),
     );

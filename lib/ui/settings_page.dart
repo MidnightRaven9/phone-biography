@@ -8,6 +8,7 @@ import '../domain/tone.dart';
 import 'app_chrome.dart';
 import 'app_theme.dart';
 import 'day_label.dart';
+import 'story_page.dart';
 import 'tone_selector.dart';
 
 /// Change the narrator voice, manage the online story service API key, and
@@ -21,6 +22,8 @@ class SettingsPage extends StatefulWidget {
     required this.openUsageSettings,
     required this.openBatteryOptimizationSettings,
     required this.onApiKeyRemoved,
+    required this.onSaveStory,
+    required this.onShareStory,
     super.key,
   });
 
@@ -40,6 +43,11 @@ class SettingsPage extends StatefulWidget {
   /// Notifies the app shell after the owner removed the API key, so the shell
   /// can drop back into key setup without crashing.
   final Future<void> Function() onApiKeyRemoved;
+
+  /// Reuses the app shell's card renderer and platform sharer for an archived
+  /// entry, so the selected story is the one that is saved or shared.
+  final Future<void> Function(Story story) onSaveStory;
+  final Future<void> Function(Story story) onShareStory;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -310,30 +318,61 @@ class _SettingsPageState extends State<SettingsPage>
     );
   }
 
-  /// One archive entry: a clipped title over its date, voice and word count.
+  Future<void> _openStory(Story story) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => StoryPage(
+          story: story,
+          fromArchive: true,
+          onSave: () => widget.onSaveStory(story),
+          onShare: () => widget.onShareStory(story),
+          onBack: () {
+            Navigator.of(routeContext).maybePop();
+          },
+        ),
+      ),
+    );
+  }
+
+  /// One archive entry: a clipped title over its date, voice and word count,
+  /// with a chevron that opens the full story.
   Widget _storyRow(Story story) {
     final textTheme = Theme.of(context).textTheme;
     final title = story.title.trim().isEmpty
         ? longDayLabel(story.dayKey)
         : story.title;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            title,
-            style: textTheme.bodyLarge,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => _openStory(story),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      style: textTheme.bodyLarge,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${shortDayLabel(story.dayKey)} · ${story.tone.label} · '
+                      '${story.wordCount} words',
+                      style: textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Icon(Icons.chevron_right_rounded, color: AppTheme.muted),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            '${shortDayLabel(story.dayKey)} · ${story.tone.label} · '
-            '${story.wordCount} words',
-            style: textTheme.bodySmall,
-          ),
-        ],
+        ),
       ),
     );
   }

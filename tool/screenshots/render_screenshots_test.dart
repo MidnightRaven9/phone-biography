@@ -262,6 +262,8 @@ void main() {
         openUsageSettings: _noop,
         openBatteryOptimizationSettings: _noop,
         onApiKeyRemoved: _noop,
+        onSaveStory: (_) async {},
+        onShareStory: (_) async {},
       ),
       prepare: () async {
         await tester.drag(find.byType(ListView), const Offset(0, -520));
