@@ -18,18 +18,20 @@ import 'tone_selector.dart';
 class StoryPage extends StatefulWidget {
   const StoryPage({
     required this.story,
-    required this.onRetry,
+    this.onRetry,
     required this.onSave,
     required this.onShare,
     this.onSettings,
     this.currentTone,
     this.onToneChanged,
     this.onRewrite,
+    this.onBack,
+    this.fromArchive = false,
     super.key,
-  });
+  }) : assert(!fromArchive || story != null, 'Archive mode needs a story.');
 
   final Story? story;
-  final Future<void> Function() onRetry;
+  final Future<void> Function()? onRetry;
   final Future<void> Function() onSave;
   final Future<void> Function() onShare;
 
@@ -42,6 +44,13 @@ class StoryPage extends StatefulWidget {
   final Tone? currentTone;
   final ValueChanged<Tone>? onToneChanged;
   final Future<void> Function()? onRewrite;
+
+  /// Present when the page was pushed over another screen, such as Settings.
+  final VoidCallback? onBack;
+
+  /// True when showing an archived entry instead of tonight's story: the date
+  /// becomes the title and editing controls are hidden.
+  final bool fromArchive;
 
   @override
   State<StoryPage> createState() => _StoryPageState();
@@ -63,23 +72,37 @@ class _StoryPageState extends State<StoryPage> {
   @override
   Widget build(BuildContext context) {
     final story = widget.story;
+    final archiveStory = widget.fromArchive ? story : null;
+    final isArchive = archiveStory != null;
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             AppPageHeader(
               eyebrow: 'PHONE BIOGRAPHY',
-              title: 'Tonight',
-              subtitle: story == null
+              title: archiveStory != null
+                  ? shortDayLabel(archiveStory.dayKey)
+                  : 'Tonight',
+              subtitle: archiveStory != null
+                  ? '${archiveStory.tone.label} · '
+                        '${archiveStory.wordCount} words'
+                  : story == null
                   ? 'The day, as told by your phone.'
                   : longDayLabel(story.dayKey),
-              trailing: widget.onSettings == null
+              leading: widget.onBack == null
                   ? null
-                  : IconButton(
+                  : TextButton.icon(
+                      onPressed: widget.onBack,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: const Text('Back'),
+                    ),
+              trailing: (!isArchive && widget.onSettings != null)
+                  ? IconButton(
                       tooltip: 'Settings',
                       icon: const Icon(Icons.settings_outlined),
                       onPressed: widget.onSettings,
-                    ),
+                    )
+                  : null,
             ),
             Expanded(
               child: story == null
@@ -89,8 +112,10 @@ class _StoryPageState extends State<StoryPage> {
                       child: Column(
                         children: <Widget>[
                           _preview(story),
-                          const SizedBox(height: 24),
-                          _voicePanel(),
+                          if (!isArchive) ...<Widget>[
+                            const SizedBox(height: 24),
+                            _voicePanel(),
+                          ],
                         ],
                       ),
                     ),
@@ -264,10 +289,11 @@ class _StoryPageState extends State<StoryPage> {
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _busy ? null : () => _run(widget.onRetry),
-                    child: const Text('Try again'),
-                  ),
+                  if (widget.onRetry != null)
+                    FilledButton(
+                      onPressed: _busy ? null : () => _run(widget.onRetry!),
+                      child: const Text('Try again'),
+                    ),
                 ],
               ),
             ),

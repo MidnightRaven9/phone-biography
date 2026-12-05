@@ -10,6 +10,7 @@ import 'package:phone_biography/domain/story.dart';
 import 'package:phone_biography/domain/tone.dart';
 import 'package:phone_biography/share/story_card.dart';
 import 'package:phone_biography/ui/app_theme.dart';
+import 'package:phone_biography/ui/day_label.dart';
 import 'package:phone_biography/ui/onboarding_page.dart';
 import 'package:phone_biography/ui/settings_page.dart';
 import 'package:phone_biography/ui/story_page.dart';
@@ -77,6 +78,56 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Share'));
     await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(shares, 1);
+  });
+
+  testWidgets('a past story opens read-only with back, save and share', (
+    tester,
+  ) async {
+    final story = sampleStory();
+    var backs = 0;
+    var saves = 0;
+    var shares = 0;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: StoryPage(
+          story: story,
+          fromArchive: true,
+          onBack: () => backs++,
+          onSave: () async {
+            saves++;
+          },
+          onShare: () async {
+            shares++;
+          },
+          onSettings: () {},
+          currentTone: Tone.honest,
+          onToneChanged: (_) {},
+          onRewrite: () async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('PHONE BIOGRAPHY'), findsOneWidget);
+    expect(find.text(shortDayLabel(story.dayKey)), findsOneWidget);
+    expect(find.text('Tonight'), findsNothing);
+    expect(find.text('Narrator voice'), findsNothing);
+    expect(find.text('Rewrite in this voice'), findsNothing);
+    expect(find.byTooltip('Settings'), findsNothing);
+    expect(find.byType(StoryCard), findsOneWidget);
+
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share'));
+    await tester.pumpAndSettle();
+
+    expect(backs, 1);
     expect(saves, 1);
     expect(shares, 1);
   });
