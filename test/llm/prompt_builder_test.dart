@@ -84,6 +84,43 @@ void main() {
       );
     });
 
+    test('asks for the quiet when every narrative count is zero', () {
+      final quietPrompt = buildStoryPrompt(
+        facts: sanitizeFacts(allZeroFacts()),
+        tone: Tone.quiet,
+      );
+      expect(
+        quietPrompt,
+        contains(
+          'Almost nothing was recorded today; write about the quiet.\n\n'
+          'Hard rules:',
+        ),
+      );
+
+      final busyPrompt = buildStoryPrompt(
+        facts: sanitizeFacts(sampleFacts()),
+        tone: Tone.quiet,
+      );
+      expect(busyPrompt, isNot(contains('Almost nothing was recorded today')));
+    });
+
+    test('light, phase and battery buckets are context, not narrative', () {
+      final contextOnly = SanitizedFacts(
+        pickups: 0,
+        screenOnMinutes: 0,
+        screenOffMinutes: 0,
+        faceDownMinutes: 0,
+        movingMinutes: 0,
+        lightBucket: 3,
+        busiestPhase: TimePhase.afterDark,
+        batteryBucket: 3,
+      );
+      expect(
+        buildStoryPrompt(facts: contextOnly, tone: Tone.quiet),
+        contains('Almost nothing was recorded today; write about the quiet.'),
+      );
+    });
+
     test('states the hard rules and the output shape', () {
       final prompt = buildStoryPrompt(
         facts: sanitized(pickups: 11),
@@ -93,10 +130,13 @@ void main() {
         'never invent',
         'no exact clock times',
         'no locations',
-        'TITLE\n\nBODY',
+        'first line',
+        'blank line',
       ]) {
         expect(prompt, contains(rule), reason: rule);
       }
+      expect(prompt, isNot(contains('TITLE')));
+      expect(prompt, isNot(contains('BODY')));
     });
   });
 }

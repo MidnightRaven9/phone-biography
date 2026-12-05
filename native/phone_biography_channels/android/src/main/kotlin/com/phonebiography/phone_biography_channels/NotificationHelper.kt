@@ -16,7 +16,7 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * One-shot "story ready" notifications on `com.phonebiography/notifications`.
  *
- * Deliberately tiny: an IMPORTANCE_DEFAULT channel and a single auto-cancelled
+ * Deliberately tiny: an IMPORTANCE_HIGH channel and a single auto-cancelled
  * notification whose tap reopens MainActivity. There is no foreground service,
  * no all-day/persistent notification, and no error notification for skipped
  * nights — [showStoryNotification] is called only after a story was archived.
@@ -32,7 +32,8 @@ class NotificationHelper(
 ) : MethodChannel.MethodCallHandler {
     companion object {
         const val CHANNEL_NAME = "com.phonebiography/notifications"
-        private const val CHANNEL_ID = "phone_biography_stories"
+        // Fresh ID for upgrades: Android cannot raise the old channel's importance.
+        private const val CHANNEL_ID = "phone_biography_stories_high"
         private const val CHANNEL_NAME_VISIBLE = "Stories"
         private const val NOTIFICATION_ID = 1
         private const val REQUEST_CODE_NOTIFICATIONS = 42
@@ -104,7 +105,7 @@ class NotificationHelper(
         val channel = NotificationChannel(
             CHANNEL_ID,
             CHANNEL_NAME_VISIBLE,
-            NotificationManager.IMPORTANCE_DEFAULT,
+            NotificationManager.IMPORTANCE_HIGH,
         ).apply {
             description = "One notification when tonight's story is ready."
         }

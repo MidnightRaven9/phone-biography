@@ -1,33 +1,45 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/api_credential_store.dart';
 import '../data/settings_store.dart';
 import '../data/story_archive.dart';
 import '../domain/story.dart';
 import '../domain/tone.dart';
+import 'app_chrome.dart';
+import 'app_theme.dart';
+import 'day_label.dart';
+import 'tone_selector.dart';
 
-/// Change the narrator voice and consent, remove the downloaded model, and
+/// Change the narrator voice, manage the online story service API key, and
 /// browse stories kept in the local-only archive.
 class SettingsPage extends StatefulWidget {
   const SettingsPage({
     required this.settings,
     required this.archive,
-    required this.onDeleteModel,
+    required this.credentials,
     required this.hasUsageAccess,
     required this.openUsageSettings,
+    required this.openBatteryOptimizationSettings,
+    required this.onApiKeyRemoved,
     super.key,
   });
 
   final SettingsStore settings;
   final StoryArchive archive;
-
-  /// Seam for model deletion. Task 12 injects
-  /// `ModelManager.deleteModel`; tests inject a counter.
-  final Future<void> Function() onDeleteModel;
+  final ApiCredentialStore credentials;
 
   /// Usage-access status is sampled fresh because the system screen may have
   /// been left open when the owner returns to the app.
   final Future<bool> Function() hasUsageAccess;
   final Future<void> Function() openUsageSettings;
+
+  /// Seam for the Android battery-optimization prompt; declining is safe and
+  /// never disables story generation.
+  final Future<void> Function() openBatteryOptimizationSettings;
+
+  /// Notifies the app shell after the owner removed the API key, so the shell
+  /// can drop back into key setup without crashing.
+  final Future<void> Function() onApiKeyRemoved;
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -36,9 +48,11 @@ class SettingsPage extends StatefulWidget {
 class _SettingsPageState extends State<SettingsPage>
     with WidgetsBindingObserver {
   late Tone _tone;
-  bool _consent = false;
   bool _usageAccess = false;
   bool _busy = false;
+  bool _obscureKey = true;
+  bool _hasSavedKey = false;
+  final TextEditingController _apiKeyController = TextEditingController();
   List<Story> _stories = const <Story>[];
 
   @override
@@ -46,30 +60,50 @@ class _SettingsPageState extends State<SettingsPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _tone = SettingsStore.defaultTone;
+    _apiKeyController.addListener(_onApiKeyChanged);
     _load();
     _loadArchive();
+  }
+
+  void _onApiKeyChanged() {
+    // The Save/Remove key controls derive from the controller text, so every
+    // edit must rebuild the page.
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _apiKeyController.dispose();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // The system usage-access screen lives outside this app, so returning to
-    // the Settings page is the moment to re-read the grant.
-    if (state == AppLifecycleState.resumed && mounted) _loadUsageAccess();
+    // the Settings page is the moment to re-read the grant. Stories can also
+    // have been generated in the background while Settings was covered, so the
+    // archive is refreshed at the same time.
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadUsageAccess();
+      _loadArchive();
+    }
   }
 
   Future<void> _load() async {
     final tone = await widget.settings.loadTone();
-    final consent = await widget.settings.loadModelConsent();
+    String? key;
+    try {
+      key = await widget.credentials.loadKey();
+    } catch (_) {
+      // A secure-storage read failure is treated as "no saved key"; the page
+      // still renders and the owner can save a new key.
+      key = null;
+    }
     if (!mounted) return;
     setState(() {
       _tone = tone;
-      _consent = consent;
+      _hasSavedKey = key != null;
     });
     await _loadUsageAccess();
   }
@@ -91,6 +125,16 @@ class _SettingsPageState extends State<SettingsPage>
     }
   }
 
+  Future<void> _openBatteryOptimizationSettings() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.openBatteryOptimizationSettings();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _loadArchive() async {
     final stories = await widget.archive.all();
     if (!mounted) return;
@@ -103,17 +147,34 @@ class _SettingsPageState extends State<SettingsPage>
     setState(() => _tone = tone);
   }
 
-  Future<void> _setConsent(bool consent) async {
-    await widget.settings.saveModelConsent(consent);
-    if (!mounted) return;
-    setState(() => _consent = consent);
+  Future<void> _saveKey() async {
+    final key = _apiKeyController.text.trim();
+    if (key.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.credentials.saveKey(key);
+      if (!mounted) return;
+      // Only a successful save clears the field and reports the key as saved.
+      _apiKeyController.clear();
+      setState(() => _hasSavedKey = true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save the key. Try again.")),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
-  Future<void> _deleteModel() async {
+  Future<void> _removeKey() async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await widget.onDeleteModel();
+      await widget.credentials.clearKey();
+      if (!mounted) return;
+      setState(() => _hasSavedKey = false);
+      await widget.onApiKeyRemoved();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -121,101 +182,159 @@ class _SettingsPageState extends State<SettingsPage>
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
+        child: Column(
           children: <Widget>[
-            const Text(
-              'Usage access',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _usageAccess
-                  ? 'On. Screen pickups can add detail to your stories.'
-                  : 'Off. Stories still work with the remaining facts.',
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _openUsageSettings,
-              icon: const Icon(Icons.settings_outlined),
-              label: const Text('Open usage settings'),
-            ),
-            const Divider(height: 32),
-            const Text(
-              'Voice',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            _ToneSelector(tone: _tone, onChanged: _setTone),
-            const Divider(height: 32),
-            const Text(
-              'Model',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            SwitchListTile(
-              title: const Text('Model download consent'),
-              subtitle: const Text(
-                'The on-device writing model is only downloaded over Wi-Fi '
-                'and only after you agree.',
-              ),
-              value: _consent,
-              onChanged: _setConsent,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: _busy ? null : _deleteModel,
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete model'),
-              ),
-            ),
-            const Divider(height: 32),
-            const Text(
-              'Past stories',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            if (_stories.isEmpty)
-              const Text('No saved stories yet.')
-            else
-              for (final story in _stories)
-                ListTile(
-                  leading: const Icon(Icons.auto_stories),
-                  title: Text(story.dayKey),
-                  subtitle: Text(
-                    '${story.tone.label} - ${story.wordCount} words',
-                  ),
+            AppPageHeader(
+              eyebrow: 'PHONE BIOGRAPHY',
+              title: 'Settings',
+              leading: Tooltip(
+                message: 'Back',
+                child: TextButton.icon(
+                  onPressed: () => Navigator.maybePop(context),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('Back'),
                 ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+                children: <Widget>[
+                  const SectionLabel(label: 'Usage access'),
+                  const SizedBox(height: 16),
+                  StatusLine(
+                    text: _usageAccess
+                        ? 'On. Screen pickups can add detail to your stories.'
+                        : 'Off. Stories still work with the remaining facts.',
+                    active: _usageAccess,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openUsageSettings,
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('Open usage settings'),
+                  ),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Battery'),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Doze can delay the nightly story on an unplugged phone. '
+                    "This opens Android's battery prompt; declining is safe.",
+                    style: textTheme.bodyMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  OutlinedButton.icon(
+                    onPressed: _busy ? null : _openBatteryOptimizationSettings,
+                    icon: const Icon(Icons.battery_saver_rounded),
+                    label: const Text('Battery reliability'),
+                  ),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Voice'),
+                  const SizedBox(height: 16),
+                  ToneSelector(value: _tone, onChanged: _setTone),
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Story service'),
+                  const SizedBox(height: 16),
+                  StatusLine(
+                    text: _hasSavedKey ? 'API key saved' : 'No API key saved',
+                    active: _hasSavedKey,
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _apiKeyController,
+                    obscureText: _obscureKey,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.done,
+                    decoration: InputDecoration(
+                      labelText: 'OpenRouter API key',
+                      prefixIcon: const Icon(Icons.key_rounded),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureKey ? Icons.visibility : Icons.visibility_off,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscureKey = !_obscureKey),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed:
+                          (_busy || _apiKeyController.text.trim().isEmpty)
+                          ? null
+                          : _saveKey,
+                      child: const Text('Save key'),
+                    ),
+                  ),
+                  if (_hasSavedKey) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: _busy ? null : _removeKey,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: const Text('Remove key'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AppTheme.danger,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 40),
+                  const SectionLabel(label: 'Past stories'),
+                  const SizedBox(height: 16),
+                  if (_stories.isEmpty)
+                    Text('No saved stories yet.', style: textTheme.bodySmall)
+                  else
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: <Widget>[
+                        for (var i = 0; i < _stories.length; i++) ...<Widget>[
+                          if (i > 0) const Hairline(),
+                          _storyRow(_stories[i]),
+                        ],
+                      ],
+                    ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-/// Wrapping tone chips, kept local to this page so both screens can offer the
-/// same four v1 voices without a new public type.
-class _ToneSelector extends StatelessWidget {
-  const _ToneSelector({required this.tone, required this.onChanged});
-
-  final Tone tone;
-  final ValueChanged<Tone> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      children: <Widget>[
-        for (final option in Tone.values)
-          ChoiceChip(
-            label: Text(option.label),
-            selected: option == tone,
-            onSelected: (_) => onChanged(option),
+  /// One archive entry: a clipped title over its date, voice and word count.
+  Widget _storyRow(Story story) {
+    final textTheme = Theme.of(context).textTheme;
+    final title = story.title.trim().isEmpty
+        ? longDayLabel(story.dayKey)
+        : story.title;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            title,
+            style: textTheme.bodyLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-      ],
+          const SizedBox(height: 4),
+          Text(
+            '${shortDayLabel(story.dayKey)} · ${story.tone.label} · '
+            '${story.wordCount} words',
+            style: textTheme.bodySmall,
+          ),
+        ],
+      ),
     );
   }
 }

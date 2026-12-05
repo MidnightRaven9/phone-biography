@@ -49,8 +49,11 @@ DayFacts sampleFacts({String dayKey = '2026-11-23'}) {
 /// A day with enough non-zero narrative facts to attempt a story.
 DayFacts enoughFacts() => sampleFacts();
 
-/// A day with too few non-zero narrative facts to attempt a story.
+/// A day with just one non-zero narrative count.
 DayFacts sparseFacts() => facts(pickups: 2);
+
+/// A day with every narrative count at zero.
+DayFacts allZeroFacts() => facts();
 
 /// A sanitized facts value for prompt tests.
 SanitizedFacts sanitized({int pickups = 0}) {

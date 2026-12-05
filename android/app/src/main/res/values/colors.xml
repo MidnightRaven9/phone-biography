@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Story-card navy: the launcher icon's adaptive background. -->
+    <color name="ic_launcher_background">#111527</color>
+    <!-- App page colour: the splash background. -->
+    <color name="splash_background">#1B1B1D</color>
+</resources>

@@ -10,8 +10,8 @@ const Duration storyGenerationTimeout = Duration(seconds: 90);
 
 /// Anything that can turn a prompt into generated text.
 ///
-/// The on-device [LiteRTTextEngine] and the test-only `FakeTextEngine` both
-/// implement this contract, so orchestration never touches native inference.
+/// The OpenRouter engine and the test-only `FakeTextEngine` both implement this
+/// contract, so orchestration never touches the network or a native engine.
 abstract class TextEngine {
   Future<String> generate(String prompt, {required Duration timeout});
 }
@@ -20,8 +20,9 @@ typedef StoryValidator = ValidationResult Function(String text);
 
 /// Turns one local day of facts into at most one validated story.
 ///
-/// A quiet day, two rejected generations or any engine failure all mean "no
-/// story tonight": the caller shows its empty state rather than an error.
+/// Every day gets an attempt, quiet ones included. Two rejected generations or
+/// any engine failure mean "no story tonight": the caller shows its empty
+/// state rather than an error.
 class StoryGenerator {
   StoryGenerator(this.engine, {this.validate = validateStory});
 
@@ -33,12 +34,7 @@ class StoryGenerator {
     required Tone tone,
     required DateTime now,
   }) async {
-    if (!facts.hasEnoughFacts) return null;
-
-    final prompt = buildStoryPrompt(
-      facts: sanitizeFacts(facts),
-      tone: tone,
-    );
+    final prompt = buildStoryPrompt(facts: sanitizeFacts(facts), tone: tone);
 
     for (var attempt = 0; attempt < 2; attempt++) {
       final String response;
@@ -55,6 +51,7 @@ class StoryGenerator {
       if (!validate(response).isValid) continue;
 
       final parts = _splitTitleAndBody(response);
+      if (_isPlaceholderTitle(parts.title)) continue;
       return Story(
         dayKey: facts.dayKey,
         tone: tone,
@@ -65,6 +62,11 @@ class StoryGenerator {
     }
     return null;
   }
+}
+
+bool _isPlaceholderTitle(String title) {
+  final normalized = title.replaceAll(RegExp('[^A-Za-z]'), '').toUpperCase();
+  return normalized == 'TITLE' || normalized == 'BODY' || normalized == 'STORY';
 }
 
 ({String title, String body}) _splitTitleAndBody(String response) {

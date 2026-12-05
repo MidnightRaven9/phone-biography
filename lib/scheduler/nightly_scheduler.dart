@@ -6,8 +6,8 @@ const String generationTaskUniqueName = 'com.phonebiography.nightly_generation';
 const String generationTaskName = 'nightlyGeneration';
 
 /// WorkManager floors periodic intervals at 15 minutes. Starting the periodic
-/// job at 21:00 with this interval gives repeated checks at 21:00, 21:15, ...
-/// through the deadline at 23:00; [shouldGenerateNow] remains the authority on
+/// job at 22:00 with this interval gives repeated checks at 22:00, 22:15, ...
+/// with no closing deadline; [shouldGenerateNow] remains the authority on
 /// whether any given check actually generates a story.
 const Duration generationRetryInterval = Duration(minutes: 15);
 
@@ -65,8 +65,8 @@ class WorkmanagerBridgeImpl implements WorkmanagerBridge {
       frequency: frequency,
       initialDelay: initialDelay,
       // Only a low-battery guard is applied at the OS level. Charging and idle
-      // are deliberately NOT workmanager constraints: after 23:00 the story
-      // must be generated even when the device is neither charging nor idle.
+      // are deliberately NOT workmanager constraints: from 22:00 the story is
+      // generated even when the device is unplugged and busy.
       // [Constraints] fields are mutable, so this cannot be a const.
       constraints: Constraints(requiresBatteryNotLow: requiresBatteryNotLow),
       existingWorkPolicy: updateExisting
@@ -82,8 +82,8 @@ class WorkmanagerBridgeImpl implements WorkmanagerBridge {
 /// Registers the workmanager callback and the nightly periodic job.
 ///
 /// [onDue] is the generation callback wired by Task 12. It is responsible for
-/// reading the device's local time, charging and idle state and the archive,
-/// then calling [shouldGenerateNow] with a device-local `DateTime`.
+/// reading the device's local time and the archive, then calling
+/// [shouldGenerateNow] with a device-local `DateTime`.
 ///
 /// On Android, workmanager runs the registered callback in a fresh headless
 /// Flutter engine, so main-isolate state is not present there. The default
@@ -120,12 +120,12 @@ class NightlyScheduler {
     await _bridge.initialize(_callbackDispatcher);
   }
 
-  /// Schedules the repeating job so its first run lands at 21:00 device-local.
+  /// Schedules the repeating job so its first run lands at 22:00 device-local.
   ///
   /// WorkManager retries on [generationRetryInterval] until and past the
   /// deadline; [shouldGenerateNow] decides whether each check generates.
   /// Missed nights are skipped rather than made up because the next run is
-  /// aligned to the next local 21:00, not to the previous window.
+  /// aligned to the next local 22:00, not to the previous window.
   Future<void> scheduleDaily() async {
     final sampled = _now();
     final local = sampled.isUtc ? sampled.toLocal() : sampled;

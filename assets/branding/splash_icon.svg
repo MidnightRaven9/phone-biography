@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Splash medallion: the launcher mark on the story-card navy with its edge. -->
+  <defs>
+    <mask id="crescent">
+      <rect width="1024" height="1024" fill="#000"/>
+      <circle cx="500" cy="410" r="108" fill="#fff"/>
+      <circle cx="544" cy="374" r="102" fill="#000"/>
+    </mask>
+  </defs>
+
+  <circle cx="512" cy="512" r="500"
+          fill="#111527" stroke="#3A4058" stroke-width="12"/>
+
+  <rect x="332" y="222" width="360" height="580" rx="78"
+        fill="none" stroke="#F3F1EA" stroke-width="34"/>
+
+  <circle cx="500" cy="410" r="108" fill="#E6B85C" mask="url(#crescent)"/>
+  <circle cx="628" cy="292" r="13" fill="#E6B85C"/>
+
+  <rect x="400" y="618" width="200" height="20" rx="10" fill="#F3F1EA" opacity="0.88"/>
+  <rect x="430" y="654" width="140" height="20" rx="10" fill="#F3F1EA" opacity="0.58"/>
+</svg>

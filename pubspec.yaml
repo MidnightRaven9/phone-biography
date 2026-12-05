@@ -33,20 +33,20 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
-  flutter_edge_ai_litertlm: ^1.21.0
-  # Direct dependency: litert_text_engine.dart imports this API. The resolved
-  # 2.7.1 version is pinned by pubspec.lock.
-  flutter_edge_ai: 2.7.1
-  # Direct dependency: the one-time model download streams bytes with http.Client.
+  # Direct dependency: the OpenRouter story engine sends the prompt with
+  # http.Client over HTTPS.
   http: ^1.6.0
   workmanager: ^0.10.10
   shared_preferences: ^2.5.6
+  # Task 2: platform secure storage for the OpenRouter API key. The key must
+  # never touch SharedPreferences; flutter_secure_storage backs it with the
+  # Android KeyStore (v11 uses its own Keystore-backed AES-GCM cipher storage).
+  flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
   gal: ^3.0.1
   material_ui: ^1.11.1
-  # Task 6: SHA-256 verification of the pinned model artifact, and a stable
-  # application-owned directory for the downloaded artifact.
-  crypto: ^3.0.8
+  # Direct dependency: LegacyModelCleanup deletes artifacts left by installs
+  # that shipped the old on-device model path. No model is downloaded now.
   path_provider: ^2.1.6
   # Local Android plugin: registers our two MethodChannels on every Flutter
   # engine, including WorkManager's headless background engine.
@@ -74,6 +74,24 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  fonts:
+    - family: Newsreader
+      fonts:
+        - asset: assets/fonts/Newsreader-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Newsreader-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Newsreader-SemiBold.ttf
+          weight: 600
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
 
   # To add assets to your application, add an assets section, like this:
   # assets:

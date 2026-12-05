@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show DartPluginRegistrant;
 
 import 'package:flutter/services.dart' show MethodChannel;
@@ -6,20 +7,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
-import 'config/model_config.dart';
+import 'data/api_credential_store.dart';
 import 'data/fact_source.dart';
+import 'data/legacy_model_cleanup.dart';
 import 'data/method_channel_fact_source.dart';
 import 'data/settings_store.dart';
 import 'data/story_archive.dart';
 import 'domain/story.dart';
 import 'domain/tone.dart';
-import 'llm/litert_text_engine.dart';
-import 'llm/model_manager.dart';
+import 'llm/openrouter_text_engine.dart';
 import 'llm/story_generator.dart';
 import 'scheduler/generation_window.dart';
 import 'scheduler/nightly_scheduler.dart';
 import 'share/card_sharer.dart';
 import 'share/story_card.dart';
+import 'ui/app_theme.dart';
+import 'ui/loading_page.dart';
 import 'ui/onboarding_page.dart';
 import 'ui/settings_page.dart';
 import 'ui/story_page.dart';
@@ -44,8 +47,7 @@ abstract class StoryNotifier {
 class _MethodChannelStoryNotifier implements StoryNotifier {
   const _MethodChannelStoryNotifier();
 
-  static const MethodChannel _channel =
-      MethodChannel(notificationsChannelName);
+  static const MethodChannel _channel = MethodChannel(notificationsChannelName);
 
   @override
   Future<void> requestPermission() =>
@@ -58,47 +60,17 @@ class _MethodChannelStoryNotifier implements StoryNotifier {
   );
 }
 
-/// Real [DownloadClient]: streams the pinned artifact with `http.Client.send`.
-class _HttpDownloadClient implements DownloadClient {
-  const _HttpDownloadClient();
-
-  @override
-  Stream<List<int>> download(String url, {int resumeFrom = 0}) async* {
-    final uri = Uri.parse(url);
-    final client = http.Client();
-    try {
-      final request = http.Request('GET', uri);
-      if (resumeFrom > 0) {
-        request.headers['Range'] = 'bytes=$resumeFrom-';
-      }
-      final response = await client.send(request);
-      // 206 is a resumed range; 200 means the server ignored Range and sent
-      // the whole artifact. Accept both so the manager's whole-file digest
-      // remains the single source of truth about what gets installed.
-      if (response.statusCode != 200 && response.statusCode != 206) {
-        await response.stream.drain<void>();
-        throw http.ClientException(
-          'Model download failed with HTTP ${response.statusCode}',
-          uri,
-        );
-      }
-      yield* response.stream;
-    } finally {
-      client.close();
-    }
-  }
-}
-
 /// One generation attempt, shared by the scheduler, manual retry and the
 /// background isolate. Every decision uses the device-local clock, and the
 /// archive idempotency key is always the day key returned by the facts source.
 ///
 /// [force] bypasses only the one-story-per-day idempotency gate, for a
 /// user-initiated tone rewrite that deliberately overwrites tonight's story.
-/// [manual] bypasses the 21:00/23:00 charging-and-idle window for a
-/// user-initiated retry, but still respects idempotency unless [force] is set.
-/// The background scheduler leaves both false. Sparse days are always skipped
-/// quietly by [StoryGenerator], regardless of either flag.
+/// [manual] bypasses the 22:00 start gate for a user-initiated retry, but
+/// still respects idempotency unless [force] is set.
+/// The background scheduler leaves both false. Quiet days are no longer
+/// skipped: [StoryGenerator] always attempts a story and uses the quiet-day
+/// prompt when no narrative facts were recorded.
 ///
 /// Public so the whole gate/skip/notify sequence can be tested with seams;
 /// [clock] is injectable only to make time-dependent gate tests deterministic.
@@ -107,22 +79,22 @@ Future<void> generateStoryOnce({
   required StoryArchive archive,
   required SettingsStore settings,
   required StoryGenerator generator,
-  required Future<Map<String, dynamic>> Function() deviceState,
   required StoryNotifier notifier,
   DateTime Function()? clock,
   bool force = false,
   bool manual = false,
+  required bool hasApiKey,
 }) async {
+  // No key: never call the engine. Missing-key nights stay quiet and are not
+  // archived, exactly like a failed generation.
+  if (!hasApiKey) return;
   final now = (clock ?? DateTime.now)();
   final facts = await repository.collectForDate(now);
   final dayKey = facts.dayKey;
   final alreadyGenerated = await archive.forDay(dayKey) != null;
-  final state = await deviceState();
 
   final gateAllows = shouldGenerateNow(
     now: now,
-    isCharging: state['isCharging'] == true,
-    isIdle: state['isIdle'] == true,
     alreadyGenerated: alreadyGenerated && !force,
   );
   if (!manual && !gateAllows) return;
@@ -163,23 +135,29 @@ void _nightlyCallbackDispatcher() {
   Workmanager().executeTask((taskName, inputData) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final source = MethodChannelFactSource();
-      // One native snapshot for the whole job: Wi-Fi gating and the
-      // charging/idle gate must observe the same device state.
-      final state = await source.deviceState();
-      final modelManager = ModelManager(
-        client: const _HttpDownloadClient(),
-        isWifi: () => state['isWifi'] == true,
-        sha256: ModelConfig.modelSha256,
-      );
-      await generateStoryOnce(
-        repository: FactRepository(source),
-        archive: StoryArchive(prefs),
-        settings: SettingsStore(prefs),
-        generator: StoryGenerator(LiteRTTextEngine(modelManager)),
-        deviceState: () async => state,
-        notifier: const _MethodChannelStoryNotifier(),
-      );
+      final credentials = ApiCredentialStore();
+      final key = await credentials.loadKey();
+      // No key means no story tonight: succeed quietly and let the periodic
+      // interval supply the next attempt inside the window.
+      if (key == null) {
+        return true;
+      }
+      final client = http.Client();
+      try {
+        final generator = StoryGenerator(
+          OpenRouterTextEngine(client: client, credentials: credentials),
+        );
+        await generateStoryOnce(
+          repository: FactRepository(MethodChannelFactSource()),
+          archive: StoryArchive(prefs),
+          settings: SettingsStore(prefs),
+          generator: generator,
+          notifier: const _MethodChannelStoryNotifier(),
+          hasApiKey: true,
+        );
+      } finally {
+        client.close();
+      }
       // "Not due" and "skipped quietly" are both successful checks; the
       // periodic interval supplies the next attempt inside the window.
       return true;
@@ -201,10 +179,9 @@ class PhoneBiographyApp extends StatefulWidget {
     this.settings,
     this.generator,
     this.sharer,
-    this.deviceState,
     this.notifier,
     this.factSource,
-    this.modelManager,
+    this.credentials,
     super.key,
   });
 
@@ -213,10 +190,9 @@ class PhoneBiographyApp extends StatefulWidget {
   final SettingsStore? settings;
   final StoryGenerator? generator;
   final CardSharer? sharer;
-  final Future<Map<String, dynamic>> Function()? deviceState;
   final StoryNotifier? notifier;
   final MethodChannelFactSource? factSource;
-  final ModelManager? modelManager;
+  final ApiCredentialStore? credentials;
 
   @override
   State<PhoneBiographyApp> createState() => _PhoneBiographyAppState();
@@ -225,9 +201,8 @@ class PhoneBiographyApp extends StatefulWidget {
 class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   bool _booting = true;
   bool _onboardingComplete = false;
-  bool _consentAnswered = false;
+  bool _hasApiKey = false;
   bool _usageAccessSettled = false;
-  bool _lastIsWifi = false;
 
   SettingsStore? _settings;
   FactRepository? _repository;
@@ -235,15 +210,12 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   StoryGenerator? _generator;
   CardSharer? _sharer;
   MethodChannelFactSource? _factSource;
-  ModelManager? _modelManager;
+  ApiCredentialStore? _credentials;
   StoryNotifier? _notifier;
-  Future<Map<String, dynamic>> Function()? _deviceState;
 
   Story? _story;
-  ModelStatus _modelStatus = ModelStatus.notDownloaded;
-  double? _downloadProgress;
-  bool _downloadCancelled = false;
   Tone? _tone;
+  BuildContext? _settingsEntryContext;
 
   @override
   void initState() {
@@ -257,28 +229,34 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     final settings = widget.settings ?? SettingsStore(prefs);
     final archive = widget.archive ?? StoryArchive(prefs);
     final repository = widget.repository ?? FactRepository(source);
-    final modelManager = widget.modelManager ??
-        ModelManager(
-          client: const _HttpDownloadClient(),
-          isWifi: () => _lastIsWifi,
-          sha256: ModelConfig.modelSha256,
-        );
+    final credentials = widget.credentials ?? ApiCredentialStore();
     final generator =
-        widget.generator ?? StoryGenerator(LiteRTTextEngine(modelManager));
+        widget.generator ??
+        StoryGenerator(
+          OpenRouterTextEngine(client: http.Client(), credentials: credentials),
+        );
     final sharer = widget.sharer ?? const SystemCardSharer();
     final notifier = widget.notifier ?? const _MethodChannelStoryNotifier();
-    final deviceState = widget.deviceState ?? source.deviceState;
+
+    // One-time best-effort cleanup of artifacts left behind by installs that
+    // shipped the retired on-device model path. Never blocks boot; the
+    // completion flag is only written after a pass that did not throw.
+    unawaited(runLegacyModelCleanupOnce(settings: settings));
 
     final onboardingComplete = await settings.loadOnboardingComplete();
-    final consentAnswered = settings.hasModelConsentAnswer;
     final tone = await settings.loadTone();
+    String? key;
+    try {
+      key = await credentials.loadKey();
+    } catch (_) {
+      key = null;
+    }
 
     // Usage access is "settled" once sampled: denial degrades the story but
     // never blocks routing (spec: no all-day service, no blocking).
     try {
       await source.hasUsageAccess();
     } catch (_) {}
-    await _refreshDeviceState(deviceState);
 
     Story? tonight;
     final dayKey = _localDayKey(DateTime.now());
@@ -297,11 +275,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
       _generator = generator;
       _sharer = sharer;
       _factSource = source;
-      _modelManager = modelManager;
+      _credentials = credentials;
       _notifier = notifier;
-      _deviceState = deviceState;
       _onboardingComplete = onboardingComplete;
-      _consentAnswered = consentAnswered;
+      _hasApiKey = key != null;
       _usageAccessSettled = true;
       _story = tonight;
       _tone = tone;
@@ -309,20 +286,6 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     });
 
     await _initializeScheduler();
-    // A consented install that was interrupted by cellular can finish on the
-    // next launch. Consent is still explicitly re-checked before any download.
-    if (onboardingComplete && consentAnswered) {
-      await _startModelDownloadIfNeeded();
-    }
-  }
-
-  Future<void> _refreshDeviceState(
-    Future<Map<String, dynamic>> Function() deviceState,
-  ) async {
-    try {
-      final state = await deviceState();
-      _lastIsWifi = state['isWifi'] == true;
-    } catch (_) {}
   }
 
   Future<void> _initializeScheduler() async {
@@ -344,18 +307,19 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   /// Shared by the nightly scheduler, the StoryPage "Try again" button and
   /// the tone rewrite action. Only user-initiated calls set [manual] or
   /// [force]; the scheduler always calls with the defaults.
-  Future<void> _generateTonight({bool force = false, bool manual = false}) async {
+  Future<void> _generateTonight({
+    bool force = false,
+    bool manual = false,
+  }) async {
     final repository = _repository;
     final archive = _archive;
     final settings = _settings;
     final generator = _generator;
-    final deviceState = _deviceState;
     final notifier = _notifier;
     if (repository == null ||
         archive == null ||
         settings == null ||
         generator == null ||
-        deviceState == null ||
         notifier == null) {
       return;
     }
@@ -365,10 +329,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         archive: archive,
         settings: settings,
         generator: generator,
-        deviceState: deviceState,
         notifier: notifier,
         force: force,
         manual: manual,
+        hasApiKey: _hasApiKey,
       );
     } catch (_) {
       // Best-effort generation: no error notification on failure.
@@ -386,95 +350,36 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
   Future<void> _onOnboardingFinished() async {
     final settings = _settings;
     final notifier = _notifier;
+    final credentials = _credentials;
     if (settings == null || notifier == null) return;
 
     // Onboarding completion is the one place that asks for notification
-    // permission, regardless of the download consent answer.
+    // permission, regardless of the story service state.
     try {
       await notifier.requestPermission();
     } catch (_) {}
 
     final completed = await settings.loadOnboardingComplete();
-    final consented = await settings.loadModelConsent();
+    String? key;
+    if (credentials != null) {
+      try {
+        key = await credentials.loadKey();
+      } catch (_) {
+        // A failed re-read must not strand the shell: treat it as no key, but
+        // keep the completion state so routing still settles.
+        key = null;
+      }
+    }
     if (!mounted) return;
     setState(() {
       _onboardingComplete = completed;
-      _consentAnswered = settings.hasModelConsentAnswer;
+      _hasApiKey = key != null;
     });
-
-    // Never download unless consent was explicitly granted.
-    if (!consented) return;
-    await _startModelDownloadIfNeeded();
-  }
-
-  Future<void> _startModelDownloadIfNeeded() async {
-    final settings = _settings;
-    final modelManager = _modelManager;
-    final deviceState = _deviceState;
-    if (settings == null || modelManager == null || deviceState == null) return;
-    if (!_onboardingComplete || !settings.hasModelConsentAnswer) return;
-    if (!await settings.loadModelConsent()) return;
-
-    await _refreshDeviceState(deviceState);
-    if (!_lastIsWifi) {
-      if (mounted) setState(() => _modelStatus = ModelStatus.notDownloaded);
-      return;
-    }
-
-    final ModelStatus status;
-    try {
-      status = await modelManager.checkSupport();
-    } catch (_) {
-      return;
-    }
-    if (!mounted) return;
-    if (status != ModelStatus.notDownloaded) {
-      setState(() => _modelStatus = status);
-      return;
-    }
-
-    _downloadCancelled = false;
-    setState(() {
-      _modelStatus = ModelStatus.downloading;
-      _downloadProgress = 0;
-    });
-    try {
-      await for (final progress in modelManager.download()) {
-        if (_downloadCancelled) break;
-        if (!mounted) return;
-        setState(() => _downloadProgress = progress);
-      }
-      if (_downloadCancelled || !mounted) return;
-      setState(() {
-        _modelStatus = ModelStatus.ready;
-        _downloadProgress = null;
-      });
-    } catch (_) {
-      if (_downloadCancelled || !mounted) return;
-      setState(() {
-        _modelStatus = ModelStatus.error;
-        _downloadProgress = null;
-      });
-    }
-  }
-
-  /// User-initiated download cancellation. The manager stops the byte stream
-  /// and its `finally` removes the `.part` file; no final artifact is
-  /// installed and the UI goes straight back to `notDownloaded`.
-  void _cancelDownload() {
-    _modelManager?.cancel();
-    _downloadCancelled = true;
-    if (mounted) {
-      setState(() {
-        _modelStatus = ModelStatus.notDownloaded;
-        _downloadProgress = null;
-      });
-    }
   }
 
   /// Rebuilds tonight's story in the voice currently stored in settings.
   /// Unlike the nightly job this is user-initiated, so it bypasses both the
-  /// one-story-per-day and the nightly window gates (sparse days still skip).
+  /// one-story-per-day and the 22:00 start gates; quiet days get a story too.
   Future<void> _rewriteTonight() async {
     final settings = _settings;
     if (settings == null) return;
@@ -501,28 +406,49 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     await sharer.share(bytes);
   }
 
-  void _openSettings(BuildContext context) {
+  Future<void> _openSettings(BuildContext context) async {
     final settings = _settings;
     final archive = _archive;
-    final modelManager = _modelManager;
     final factSource = _factSource;
+    final credentials = _credentials;
     if (settings == null ||
         archive == null ||
-        modelManager == null ||
-        factSource == null) {
+        factSource == null ||
+        credentials == null) {
       return;
     }
-    Navigator.of(context).push<void>(
+    _settingsEntryContext = context;
+    await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => SettingsPage(
           settings: settings,
           archive: archive,
-          onDeleteModel: modelManager.deleteModel,
+          credentials: credentials,
           hasUsageAccess: factSource.hasUsageAccess,
           openUsageSettings: factSource.openUsageSettings,
+          openBatteryOptimizationSettings:
+              factSource.openBatteryOptimizationSettings,
+          onApiKeyRemoved: _onApiKeyRemoved,
         ),
       ),
     );
+    // A voice change made in Settings must be reflected in the shell as soon
+    // as the route pops; the story page would otherwise show a stale choice.
+    if (!mounted) return;
+    final tone = await settings.loadTone();
+    if (mounted) setState(() => _tone = tone);
+  }
+
+  /// Key removal in Settings: drop the shell into key setup again without
+  /// crashing. The popped route reveals the onboarding/key-setup screen.
+  Future<void> _onApiKeyRemoved() async {
+    if (mounted) {
+      setState(() => _hasApiKey = false);
+    }
+    final entryContext = _settingsEntryContext;
+    if (entryContext != null && mounted) {
+      Navigator.of(entryContext).pop();
+    }
   }
 
   @override
@@ -533,7 +459,10 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
     // include a Navigator" instead of opening Settings.
     return MaterialApp(
       title: 'Phone Biography',
+      theme: AppTheme.dark,
       home: Builder(builder: _buildHome),
+      builder: (context, child) =>
+          AppSystemBars(child: child ?? const SizedBox.shrink()),
     );
   }
 
@@ -545,13 +474,12 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         _generator == null ||
         _sharer == null ||
         _factSource == null ||
-        _modelManager == null ||
-        _notifier == null ||
-        _deviceState == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        _credentials == null ||
+        _notifier == null) {
+      return const LoadingPage();
     }
 
-    final ready = _onboardingComplete && _consentAnswered && _usageAccessSettled;
+    final ready = _onboardingComplete && _hasApiKey && _usageAccessSettled;
     final Widget page = ready
         ? StoryPage(
             story: _story,
@@ -569,30 +497,11 @@ class _PhoneBiographyAppState extends State<PhoneBiographyApp> {
         : OnboardingPage(
             settings: _settings!,
             factSource: _factSource!,
+            credentials: _credentials!,
             onFinished: _onOnboardingFinished,
           );
 
-    return Column(
-      children: <Widget>[
-        if (_modelStatus == ModelStatus.downloading)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: LinearProgressIndicator(value: _downloadProgress),
-                ),
-                const SizedBox(width: 12),
-                TextButton(
-                  onPressed: _cancelDownload,
-                  child: const Text('Cancel'),
-                ),
-              ],
-            ),
-          ),
-        Expanded(child: page),
-      ],
-    );
+    return Column(children: <Widget>[Expanded(child: page)]);
   }
 }
 

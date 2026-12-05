@@ -70,7 +70,6 @@ class _Case {
   const _Case({
     required this.name,
     required this.clock,
-    required this.deviceState,
     this.preload = false,
     this.engineResponses = const <String>[],
     this.sparse = false,
@@ -82,7 +81,6 @@ class _Case {
 
   final String name;
   final DateTime Function() clock;
-  final Map<String, dynamic> deviceState;
   final bool preload;
   final List<String> engineResponses;
   final bool sparse;
@@ -97,13 +95,8 @@ void main() {
 
   final cases = <_Case>[
     _Case(
-      name: 'before the 21:00 window skips without generating or writing',
+      name: 'before the 22:00 window skips without generating or writing',
       clock: () => DateTime(2026, 11, 23, 12),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 0,
       expectedSaves: 0,
@@ -112,11 +105,6 @@ void main() {
     _Case(
       name: 'an already generated day is idempotent',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       preload: true,
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 0,
@@ -124,26 +112,17 @@ void main() {
       expectedNotifications: 0,
     ),
     _Case(
-      name: 'a null story skips quietly with no notification or write',
+      name: 'a sparse day now saves and notifies',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       sparse: true,
-      expectedEngineCalls: 0,
-      expectedSaves: 0,
-      expectedNotifications: 0,
+      engineResponses: <String>[_validResponse()],
+      expectedEngineCalls: 1,
+      expectedSaves: 1,
+      expectedNotifications: 1,
     ),
     _Case(
       name: 'a due day saves the story and then notifies',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       expectedEngineCalls: 1,
       expectedSaves: 1,
@@ -152,11 +131,6 @@ void main() {
     _Case(
       name: 'a failing notifier leaves the archived story intact',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
       notifierThrows: true,
       expectedEngineCalls: 1,
@@ -164,17 +138,12 @@ void main() {
       expectedNotifications: 1,
     ),
     _Case(
-      name: 'a not-charging early evening is skipped',
+      name: 'an unplugged 22:00 day still generates',
       clock: () => DateTime(2026, 11, 23, 22),
-      deviceState: <String, dynamic>{
-        'isCharging': false,
-        'isIdle': true,
-        'isWifi': true,
-      },
       engineResponses: <String>[_validResponse()],
-      expectedEngineCalls: 0,
-      expectedSaves: 0,
-      expectedNotifications: 0,
+      expectedEngineCalls: 1,
+      expectedSaves: 1,
+      expectedNotifications: 1,
     ),
   ];
 
@@ -198,9 +167,9 @@ void main() {
         archive: archive,
         settings: SettingsStore(prefs),
         generator: StoryGenerator(engine),
-        deviceState: () async => testCase.deviceState,
         notifier: notifier,
         clock: testCase.clock,
+        hasApiKey: true,
       );
 
       expect(engine.calls, testCase.expectedEngineCalls);
@@ -216,6 +185,27 @@ void main() {
     });
   }
 
+  test('missing API key skips generation without calling the engine', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final archive = RecordingArchive(prefs);
+    final engine = FakeTextEngine(responses: [_validResponse()]);
+
+    await generateStoryOnce(
+      repository: FactRepository(FakeFactSource()),
+      archive: archive,
+      settings: SettingsStore(prefs),
+      generator: StoryGenerator(engine),
+      notifier: RecordingNotifier(),
+      clock: () => DateTime(2026, 11, 23, 22),
+      hasApiKey: false,
+    );
+
+    expect(engine.calls, 0);
+    expect(archive.events, isEmpty);
+    expect(await archive.forDay('2026-11-23'), isNull);
+  });
+
   test('generateStoryOnce saves before it notifies', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -230,13 +220,9 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(FakeTextEngine(responses: [_validResponse()])),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: notifier,
       clock: () => DateTime(2026, 11, 23, 23),
+      hasApiKey: true,
     );
 
     expect(trace, <String>['save', 'notify']);
@@ -258,7 +244,6 @@ void main() {
     );
     expect(deniedFacts.factCount, 3);
     expect(deniedFacts.hasEnoughFacts, isTrue);
-    expect(facts().hasEnoughFacts, isFalse, reason: 'all-zero days stay quiet');
 
     final archive = RecordingArchive(prefs);
     final engine = FakeTextEngine(responses: [_validResponse()]);
@@ -267,20 +252,16 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);
     expect(await archive.forDay('2026-11-23'), isNotNull);
   });
 
-  test('manual retry before 21:00 generates while the scheduler would skip',
+  test('manual retry before 22:00 generates while the scheduler would skip',
       () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -292,14 +273,10 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': false,
-        'isIdle': false,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 12),
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);
@@ -319,14 +296,10 @@ void main() {
       archive: archive,
       settings: SettingsStore(prefs),
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 0);
@@ -350,14 +323,10 @@ void main() {
       archive: archive,
       settings: settings,
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       manual: true,
+      hasApiKey: true,
     );
     expect(engine.calls, 0);
 
@@ -366,15 +335,11 @@ void main() {
       archive: archive,
       settings: settings,
       generator: StoryGenerator(engine),
-      deviceState: () async => <String, dynamic>{
-        'isCharging': true,
-        'isIdle': true,
-        'isWifi': true,
-      },
       notifier: RecordingNotifier(),
       clock: () => DateTime(2026, 11, 23, 22),
       force: true,
       manual: true,
+      hasApiKey: true,
     );
 
     expect(engine.calls, 1);
@@ -384,6 +349,28 @@ void main() {
     expect(rewritten!.tone, Tone.sarcastic);
     expect(rewritten.body, isNot('original body'));
     expect(await archive.all(), hasLength(1));
+  });
+
+  test('no source file imports the deleted local model stack', () {
+    const files = <String>[
+      'lib/main.dart',
+      'lib/ui/onboarding_page.dart',
+      'lib/ui/settings_page.dart',
+    ];
+    // Split literals so this guard itself never trips the removal grep gate.
+    const forbidden = <String>[
+      'flutter_edge_ai',
+      'Model' 'Manager',
+      'LiteRT' 'TextEngine',
+      'downloadOn' 'AnyNetwork',
+      'model' 'Consent',
+    ];
+    for (final file in files) {
+      final source = File(file).readAsStringSync();
+      for (final token in forbidden) {
+        expect(source, isNot(contains(token)), reason: '$file contains $token');
+      }
+    }
   });
 
   group('native channel registration guards', () {
@@ -421,6 +408,8 @@ void main() {
           File('native/phone_biography_channels/android/src/main/kotlin/'
               'com/phonebiography/phone_biography_channels/NotificationHelper.kt')
               .readAsStringSync();
+      final manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
       final dartSource = File('lib/main.dart').readAsStringSync();
 
       expect(factsSource, contains('const val CHANNEL_NAME = "$factsChannelName"'));
@@ -428,6 +417,35 @@ void main() {
           contains('const val CHANNEL_NAME = "$notificationsChannelName"'));
       // The notifier must use the same shared constant, not a literal copy.
       expect(dartSource, contains('MethodChannel(notificationsChannelName)'));
+
+      // The battery shortcut and heads-up channel are native-only contracts,
+      // so their method/permission/importance names are asserted at the source
+      // boundary the Dart side cannot exercise in a widget test.
+      expect(
+        factsSource,
+        contains('METHOD_OPEN_BATTERY_SETTINGS = "openBatteryOptimizationSettings"'),
+      );
+      expect(
+        manifest,
+        matches(
+          RegExp(
+            r'<uses-permission\s+android:name="android\.permission\.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"\s*/>',
+          ),
+        ),
+      );
+      expect(notifier, contains('NotificationManager.IMPORTANCE_HIGH'));
+
+      // Android never raises an existing channel's importance, so installed
+      // apps need a fresh high-importance ID. The old channel is left alone.
+      expect(
+        notifier,
+        matches(RegExp(r'CHANNEL_ID\s*=\s*"phone_biography_stories_high"')),
+      );
+      expect(
+        notifier,
+        isNot(matches(RegExp(r'CHANNEL_ID\s*=\s*"phone_biography_stories"'))),
+      );
+      expect(notifier, isNot(contains('deleteNotificationChannel')));
     });
   });
 }

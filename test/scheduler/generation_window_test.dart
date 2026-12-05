@@ -4,117 +4,40 @@ import 'package:phone_biography/scheduler/nightly_scheduler.dart';
 
 void main() {
   group('shouldGenerateNow', () {
-    test('before 21:00 never generates', () {
+    test('21:59 skips', () {
       expect(
         shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 20, 59),
-          isCharging: true,
-          isIdle: true,
+          now: DateTime(2026, 11, 23, 21, 59),
           alreadyGenerated: false,
         ),
         isFalse,
       );
     });
 
-    test('between 21:00 and 23:00 requires charging and idle', () {
+    test('22:00 unplugged and busy generates', () {
       expect(
         shouldGenerateNow(
           now: DateTime(2026, 11, 23, 22, 0),
-          isCharging: false,
-          isIdle: true,
           alreadyGenerated: false,
         ),
-        isFalse,
+        isTrue,
       );
+    });
+
+    test('23:00 generates', () {
+      expect(
+        shouldGenerateNow(
+          now: DateTime(2026, 11, 23, 23, 0),
+          alreadyGenerated: false,
+        ),
+        isTrue,
+      );
+    });
+
+    test('already generated never generates', () {
       expect(
         shouldGenerateNow(
           now: DateTime(2026, 11, 23, 22, 0),
-          isCharging: true,
-          isIdle: true,
-          alreadyGenerated: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('at deadline generates regardless of charging, but not for a generated day', () {
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 23, 0),
-          isCharging: false,
-          isIdle: false,
-          alreadyGenerated: false,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 23, 0),
-          isCharging: true,
-          isIdle: true,
-          alreadyGenerated: true,
-        ),
-        isFalse,
-      );
-    });
-
-    test('the window opens at 21:00 and closes at midnight', () {
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 21, 0),
-          isCharging: false,
-          isIdle: true,
-          alreadyGenerated: false,
-        ),
-        isFalse,
-      );
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 21, 0),
-          isCharging: true,
-          isIdle: true,
-          alreadyGenerated: false,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 22, 59),
-          isCharging: true,
-          isIdle: true,
-          alreadyGenerated: false,
-        ),
-        isTrue,
-      );
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 23, 59),
-          isCharging: false,
-          isIdle: false,
-          alreadyGenerated: false,
-        ),
-        isTrue,
-      );
-    });
-
-    test('after midnight a new day never generates early', () {
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 24, 0, 30),
-          isCharging: true,
-          isIdle: true,
-          alreadyGenerated: false,
-        ),
-        isFalse,
-      );
-    });
-
-    test('an already generated day never generates inside the window', () {
-      expect(
-        shouldGenerateNow(
-          now: DateTime(2026, 11, 23, 21, 30),
-          isCharging: true,
-          isIdle: true,
           alreadyGenerated: true,
         ),
         isFalse,
@@ -182,7 +105,7 @@ void main() {
       expect(bridge.uniqueName, generationTaskUniqueName);
       expect(bridge.taskName, generationTaskName);
       expect(bridge.frequency, generationRetryInterval);
-      expect(bridge.initialDelay, const Duration(hours: 1));
+      expect(bridge.initialDelay, const Duration(hours: 2));
       expect(bridge.requiresBatteryNotLow, isTrue);
       expect(bridge.updateExisting, isTrue);
       expect(bridge.linearBackoff, isTrue);
@@ -202,7 +125,7 @@ void main() {
 
       expect(
         bridge.initialDelay,
-        const Duration(hours: 22, minutes: 30),
+        const Duration(hours: 23, minutes: 30),
       );
     });
   });
