@@ -43,7 +43,7 @@ dependencies:
   # Android KeyStore (v11 uses its own Keystore-backed AES-GCM cipher storage).
   flutter_secure_storage: ^11.2.0
   share_plus: ^13.3.1
-  gal: ^3.0.1
+  gal: ^3.0.2
   material_ui: ^1.12.0
   # Direct dependency: LegacyModelCleanup deletes artifacts left by installs
   # that shipped the old on-device model path. No model is downloaded now.
