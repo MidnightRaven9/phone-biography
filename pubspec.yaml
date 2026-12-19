@@ -35,7 +35,7 @@ dependencies:
   cupertino_icons: ^2.0.0
   # Direct dependency: the OpenRouter story engine sends the prompt with
   # http.Client over HTTPS.
-  http: ^1.6.0
+  http: ^1.7.0
   workmanager: ^0.10.10
   shared_preferences: ^2.5.6
   # Task 2: platform secure storage for the OpenRouter API key. The key must
